@@ -60,6 +60,10 @@ impl AppPaths {
     pub fn db(&self) -> PathBuf {
         self.data.join("state.db")
     }
+    /// Program yang diperbarui dari dalam aplikasi. Folder aplikasinya sendiri bisa tidak boleh ditulis.
+    pub fn bin(&self) -> PathBuf {
+        self.data.join("bin")
+    }
     pub fn logs(&self) -> PathBuf {
         self.state.join("logs")
     }

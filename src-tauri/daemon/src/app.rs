@@ -78,7 +78,7 @@ pub async fn run() -> Result<(), String> {
     let (restarted_tx, restarted_rx) = mpsc::unbounded_channel();
     let engine = Engine {
         aria2: Arc::new(Aria2::new(settings.clone(), &paths.logs(), &paths.runtime, restarted_tx)),
-        ytdlp: Arc::new(YtDlp::new(settings.clone(), http.clone(), &paths.runtime)),
+        ytdlp: Arc::new(YtDlp::new(settings.clone(), http.clone(), &paths.runtime, paths.bin())),
     };
     let (stop, mut stop_rx) = mpsc::unbounded_channel();
     let app = Arc::new(App {
@@ -204,6 +204,11 @@ impl App {
             "daemon.shutdown" => {
                 let _ = self.stop.send(params["pauseAll"] == json!(true));
                 Ok(json!({"ok": true}))
+            }
+            "ytdlp.version" => Ok(json!({"version": m.engine().ytdlp.version().await})),
+            "ytdlp.update" => {
+                let (before, after) = m.engine().ytdlp.update().await.map_err(|e| RpcError::new("UPDATE_FAILED", e))?;
+                Ok(json!({"before": before, "version": after}))
             }
             "app.checkUpdate" => Ok(self.check_update().await),
             "app.rebuildDev" => Ok(rebuild_dev()),

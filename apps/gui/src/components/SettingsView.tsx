@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Palette,
   FolderOpen,
@@ -46,6 +46,79 @@ export interface SettingsData {
   onCompleteAction: "none" | "openFile" | "openFolder";
   defaultVideoQuality?: "best" | "1080" | "720" | "480";
   defaultAudioQuality?: "320" | "192" | "128";
+}
+
+async function callDaemon(method: string) {
+  const res = await fetch("http://127.0.0.1:44990/api/rpc", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ method, params: {} }),
+  });
+  const json = await res.json();
+  if (json.error) throw new Error(json.error.message);
+  return json.result;
+}
+
+/** YouTube sering berubah, jadi yt-dlp perlu bisa diperbarui tanpa menunggu rilis aplikasi. */
+function YtDlpUpdater({ lang }: { lang: Lang }) {
+  const en = lang === "en";
+  const [version, setVersion] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+
+  useEffect(() => {
+    callDaemon("ytdlp.version").then((r) => setVersion(r.version)).catch(() => {});
+  }, []);
+
+  const update = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await callDaemon("ytdlp.update");
+      setVersion(r.version);
+      const same = r.before === r.version;
+      setMessage({
+        text: same
+          ? en ? "Already the latest version." : "Sudah versi terbaru."
+          : en ? `Updated from ${r.before}.` : `Diperbarui dari ${r.before}.`,
+      });
+    } catch (err) {
+      setMessage({ text: (err as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
+            {en ? "Video Downloader (yt-dlp)" : "Pengunduh Video (yt-dlp)"}
+            {version && <span className="ml-2 font-normal text-[#6e7685] dark:text-[#8f96a8]">{version}</span>}
+          </h3>
+          <p className="text-[10px] text-[#6e7685] dark:text-[#8f96a8]">
+            {en
+              ? "Update this when YouTube or another video site stops working."
+              : "Perbarui jika YouTube atau situs video lain tiba-tiba gagal."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={update}
+          disabled={busy}
+          className="shrink-0 py-1.5 px-3 rounded-[6px] text-[11px] font-semibold bg-[#6554c0] text-white border border-[#5a4ab0] disabled:opacity-60"
+        >
+          {busy ? (en ? "Updating..." : "Memperbarui...") : en ? "Update yt-dlp" : "Perbarui yt-dlp"}
+        </button>
+      </div>
+      {message && (
+        <p role="status" className={`mt-2 text-[11px] break-words ${message.error ? "text-red-500" : "text-[#1f9d61]"}`}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
 }
 
 interface SettingsViewProps {
@@ -692,6 +765,8 @@ export function SettingsView({
                     ))}
                   </div>
                 </div>
+
+                <YtDlpUpdater lang={lang} />
               </div>
             </div>
           )}

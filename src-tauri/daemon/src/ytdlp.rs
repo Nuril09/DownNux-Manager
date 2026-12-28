@@ -48,6 +48,17 @@ pub fn classify(stderr: &str) -> ErrorKind {
     }
 }
 
+const PROGRAM: &str = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
+
+/// Pilih berkas yang lebih baru: installer baru bisa membawa yt-dlp yang lebih baru daripada salinan pengguna.
+fn newer(own: Option<PathBuf>, bundled: Option<PathBuf>) -> Option<PathBuf> {
+    let time = |p: &PathBuf| p.metadata().and_then(|m| m.modified()).ok();
+    match (own, bundled) {
+        (Some(o), Some(b)) => Some(if time(&b) > time(&o) { b } else { o }),
+        (o, b) => o.or(b),
+    }
+}
+
 /// Baris error terakhir yt-dlp, didahului penjelasan singkat jika penyebabnya dikenali.
 pub fn describe(stderr: &str) -> String {
     let line = stderr.lines().rev().find(|l| l.starts_with("ERROR:")).unwrap_or(stderr.trim());
@@ -126,6 +137,9 @@ pub struct YtDlp {
     settings: Arc<SettingsStore>,
     http: Arc<Http>,
     cookie_dir: PathBuf,
+    /// Folder salinan yt-dlp yang diperbarui pengguna.
+    bin_dir: PathBuf,
+    updating: tokio::sync::Mutex<()>,
     jobs: Mutex<HashMap<String, Arc<Job>>>,
 }
 
@@ -134,16 +148,65 @@ fn is_audio_file(name: &str) -> bool {
 }
 
 impl YtDlp {
-    pub fn new(settings: Arc<SettingsStore>, http: Arc<Http>, runtime: &Path) -> Self {
+    pub fn new(settings: Arc<SettingsStore>, http: Arc<Http>, runtime: &Path, bin_dir: PathBuf) -> Self {
         let cookie_dir = runtime.join("cookies");
         // Sisa dari daemon yang mati mendadak.
         let _ = std::fs::remove_dir_all(&cookie_dir);
-        Self { settings, http, cookie_dir, jobs: Mutex::default() }
+        Self { settings, http, cookie_dir, bin_dir, updating: Default::default(), jobs: Mutex::default() }
     }
 
     /// Perintah yt-dlp dengan runtime JavaScript (dibutuhkan YouTube) dan proxy pengguna.
     pub fn command(&self) -> Command {
-        let mut c = proc::command(find_binary("yt-dlp").unwrap_or_else(|| "yt-dlp".into()));
+        self.command_for(&self.program())
+    }
+
+    fn program(&self) -> PathBuf {
+        let own = Some(self.bin_dir.join(PROGRAM)).filter(|p| p.is_file());
+        newer(own, find_binary("yt-dlp")).unwrap_or_else(|| "yt-dlp".into())
+    }
+
+    pub async fn version(&self) -> Option<String> {
+        self.version_of(&self.program()).await
+    }
+
+    async fn version_of(&self, program: &Path) -> Option<String> {
+        let out = proc::output(self.command_for(program).arg("--version"), Duration::from_secs(20)).await.ok()?;
+        out.ok.then(|| out.stdout.trim().to_string()).filter(|v| !v.is_empty())
+    }
+
+    /// Perbarui yt-dlp lewat pembaru resminya, yang memeriksa checksum rilis. Hasil: versi lama dan baru.
+    pub async fn update(&self) -> Result<(String, String), String> {
+        let _guard = self.updating.try_lock().map_err(|_| "yt-dlp sedang diperbarui")?;
+        let current = self.program();
+        let before = self.version_of(&current).await.ok_or("yt-dlp tidak ditemukan atau tidak bisa dijalankan")?;
+        std::fs::create_dir_all(&self.bin_dir).map_err(|e| e.to_string())?;
+        // Salinannya yang diperbarui, supaya yt-dlp yang dipakai tetap utuh jika gagal di tengah jalan.
+        let staged = self.bin_dir.join(format!("new-{PROGRAM}"));
+        let result = self.update_copy(&current, &staged, &before).await;
+        let _ = std::fs::remove_file(&staged);
+        // Di Windows pembaru yt-dlp menyisakan versi lamanya dengan nama ini.
+        let _ = std::fs::remove_file(self.bin_dir.join(format!("new-{PROGRAM}.old")));
+        let after = result?;
+        crate::info!(LOG, "yt-dlp {before} -> {after}");
+        Ok((before, after))
+    }
+
+    async fn update_copy(&self, current: &Path, staged: &Path, before: &str) -> Result<String, String> {
+        std::fs::copy(current, staged).map_err(|e| e.to_string())?;
+        let out = proc::output(self.command_for(staged).arg("-U"), Duration::from_secs(300)).await.map_err(|e| e.to_string())?;
+        if !out.ok {
+            return Err(describe(&out.stderr));
+        }
+        let after = self.version_of(staged).await.ok_or("yt-dlp versi baru tidak bisa dijalankan")?;
+        if after != before {
+            std::fs::rename(staged, self.bin_dir.join(PROGRAM))
+                .map_err(|e| format!("yt-dlp sedang dipakai. Coba lagi setelah unduhan video selesai. ({e})"))?;
+        }
+        Ok(after)
+    }
+
+    fn command_for(&self, program: &Path) -> Command {
+        let mut c = proc::command(program);
         c.args(["--ignore-config", "--encoding", "utf-8"]);
         if let Some(node) = find_binary("node") {
             let mut runtime = OsString::from("node:");
@@ -510,6 +573,24 @@ mod tests {
     }
 
     #[test]
+    fn newer_program_wins() {
+        let dir = std::env::temp_dir().join(format!("downnux-newer-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (own, bundled) = (dir.join("own"), dir.join("bundled"));
+        let write = |p: &PathBuf, age: u64| {
+            let f = std::fs::File::create(p).unwrap();
+            f.set_modified(std::time::SystemTime::now() - Duration::from_secs(age)).unwrap();
+        };
+        write(&own, 10);
+        write(&bundled, 100);
+        assert_eq!(newer(Some(own.clone()), Some(bundled.clone())), Some(own.clone()));
+        write(&own, 1000);
+        assert_eq!(newer(Some(own.clone()), Some(bundled.clone())), Some(bundled.clone()));
+        assert_eq!(newer(None, Some(bundled.clone())), Some(bundled));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn bot_check_is_not_retried() {
         let e = "WARNING: [youtube] a: HTTP Error 429: Too Many Requests\nERROR: [youtube] a: Sign in to confirm you’re not a bot. Use --cookies";
         assert!(matches!(classify(e), ErrorKind::Fatal));
@@ -538,7 +619,7 @@ mod tests {
     fn kick_audio_uses_the_smallest_variant() {
         let dir = std::env::temp_dir().join(format!("downnux-kick-{}", uuid::Uuid::new_v4()));
         let settings = Arc::new(SettingsStore::open(&dir));
-        let y = YtDlp::new(settings.clone(), Arc::new(Http::new(settings)), &dir);
+        let y = YtDlp::new(settings.clone(), Arc::new(Http::new(settings)), &dir, dir.join("bin"));
         let args = |url: &str| -> Vec<String> {
             let a = y.format_args(url, Path::new("d"), "a.mp3", true, &RequestHeaders::default());
             a.into_iter().map(|s| s.into_string().unwrap()).collect()
