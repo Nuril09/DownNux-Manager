@@ -20,6 +20,20 @@ export function shortenStem(name: string, maxBytes = 200): string {
   return chars.join("").trimEnd() + ext;
 }
 
+/** Tambahkan " (2)", " (3)", ... sampai nama belum dipakai file atau unduhan lain. */
+export function uniqueName(dir: string, name: string, isTaken: (name: string) => boolean = () => false): string {
+  const ext = path.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  let candidate = name;
+  for (let i = 2; fs.existsSync(path.join(dir, candidate)) || isTaken(candidate); i++) {
+    candidate = `${stem} (${i})${ext}`;
+  }
+  return candidate;
+}
+
+/** Penanda sumber audio sebelum diubah ke MP3, supaya tidak menimpa atau menghapus video bernama sama. */
+export const AUDIO_SOURCE_TAG = ".downnux-audio";
+
 /** Hapus file sementara yt-dlp untuk satu unduhan: .part, .ytdl, dan trek terpisah (.f137.mp4). */
 export function deleteYtDlpPartials(dir: string, filename: string): void {
   const stem = path.basename(filename, path.extname(filename));
@@ -33,6 +47,10 @@ export function deleteYtDlpPartials(dir: string, filename: string): void {
   for (const e of entries) {
     if (!e.startsWith(`${stem}.`)) continue;
     const rest = e.slice(stem.length);
+    if (rest.startsWith(`${AUDIO_SOURCE_TAG}.`)) {
+      unlinkQuiet(path.join(dir, e));
+      continue;
+    }
     if (/^(\.f[\w-]+)?\.\w+(\.part(-Frag\d+(\.part)?)?|\.ytdl)$|^\.f\d[\w-]*\.\w+$|^\.temp\.\w+$/.test(rest)) {
       unlinkQuiet(path.join(dir, e));
     }

@@ -7996,7 +7996,8 @@ var VIDEO_HOSTS = [
   "twitch.tv",
   "dailymotion.com",
   "reddit.com",
-  "facebook.com"
+  "facebook.com",
+  "kick.com"
 ];
 function parseHttpUrl(url) {
   try {
@@ -9009,6 +9010,16 @@ function shortenStem(name, maxBytes = 200) {
   while (Buffer.byteLength(chars.join(""), "utf8") > maxBytes) chars.pop();
   return chars.join("").trimEnd() + ext;
 }
+function uniqueName(dir, name, isTaken = () => false) {
+  const ext = path4.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  let candidate = name;
+  for (let i = 2; fs4.existsSync(path4.join(dir, candidate)) || isTaken(candidate); i++) {
+    candidate = `${stem} (${i})${ext}`;
+  }
+  return candidate;
+}
+var AUDIO_SOURCE_TAG = ".downnux-audio";
 function deleteYtDlpPartials(dir, filename) {
   const stem = path4.basename(filename, path4.extname(filename));
   if (!stem) return;
@@ -9021,6 +9032,10 @@ function deleteYtDlpPartials(dir, filename) {
   for (const e of entries) {
     if (!e.startsWith(`${stem}.`)) continue;
     const rest = e.slice(stem.length);
+    if (rest.startsWith(`${AUDIO_SOURCE_TAG}.`)) {
+      unlinkQuiet(path4.join(dir, e));
+      continue;
+    }
     if (/^(\.f[\w-]+)?\.\w+(\.part(-Frag\d+(\.part)?)?|\.ytdl)$|^\.f\d[\w-]*\.\w+$|^\.temp\.\w+$/.test(rest)) {
       unlinkQuiet(path4.join(dir, e));
     }
@@ -9056,6 +9071,22 @@ function classifyYtDlpError(stderr) {
   if (NETWORK_ERROR.test(stderr)) return "transient";
   if (/fragment \d+ not found|did not get any data blocks/i.test(stderr)) return "limited";
   return "fatal";
+}
+var ERROR_HINTS = [
+  [
+    /certificate_?verify|certificate subject name/i,
+    "Koneksi ke situs ini dialihkan, biasanya karena diblokir penyedia internet."
+  ],
+  [
+    /log ?in|logged.in|sign in|cookies|private|empty media response|rate-limit/i,
+    "Video ini mungkin butuh login. Buka di browser lalu unduh lewat ekstensi DownNux."
+  ],
+  [/unable to obtain file audio codec/i, "Video ini tidak punya audio. Pilih format Video."]
+];
+function describeYtDlpError(stderr) {
+  const line = (stderr.split(/\r?\n/).filter((l) => l.startsWith("ERROR:")).pop() ?? stderr.trim()).slice(0, 300);
+  const hint = ERROR_HINTS.find(([re]) => re.test(line))?.[1];
+  return hint ? `${hint} (${line})` : line;
 }
 function cookiesTxt(url, cookieHeader) {
   const { hostname, protocol } = new URL(url);
@@ -9266,7 +9297,12 @@ var YtDlpEngine = class extends EventEmitter2 {
     } else if (isAudioOnly && !/\.(mp3|m4a|flac|wav|ogg|opus)$/i.test(resolvedFilename)) {
       resolvedFilename = `${resolvedFilename.replace(/\.mp4$/i, "")}.mp3`;
     }
+    const isNewName = resolvedFilename !== "" && resolvedFilename !== spec.filename;
     resolvedFilename = shortenStem(resolvedFilename);
+    if (isNewName) {
+      const inUse = new Set([...this.jobs.values()].filter((j) => j.status.state === "active").map((j) => j.status.path));
+      resolvedFilename = uniqueName(spec.dir, resolvedFilename, (n) => inUse.has(path5.join(spec.dir, n)));
+    }
     const templateName = resolvedFilename.replaceAll("%", "%%");
     try {
       fs5.mkdirSync(spec.dir, { recursive: true });
@@ -9309,7 +9345,7 @@ var YtDlpEngine = class extends EventEmitter2 {
     }
     if (isAudioOnly) {
       const bitrateArg = audioQuality === "192" ? "192K" : audioQuality === "128" ? "128K" : "320K";
-      const outputTemplate = resolvedFilename ? `${templateName.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}.%(ext)s` : "%(title)s.%(ext)s";
+      const outputTemplate = resolvedFilename ? `${templateName.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}${AUDIO_SOURCE_TAG}.%(ext)s` : `%(title)s${AUDIO_SOURCE_TAG}.%(ext)s`;
       args.push(
         "-f",
         "bestaudio/best",
@@ -9359,7 +9395,16 @@ var YtDlpEngine = class extends EventEmitter2 {
       if (spec.headers?.userAgent) args.push("--user-agent", spec.headers.userAgent);
     }
     const finish = async () => {
-      const finalPath = status.finalPath || status.path;
+      let finalPath = status.finalPath || status.path;
+      if (finalPath.includes(`${AUDIO_SOURCE_TAG}.`)) {
+        const target = finalPath.replace(`${AUDIO_SOURCE_TAG}.`, ".");
+        try {
+          fs5.renameSync(finalPath, target);
+          finalPath = status.finalPath = status.path = target;
+        } catch (err) {
+          log3.warn(`Gagal mengganti nama ${finalPath}`, err);
+        }
+      }
       if (spotifyTrack && this.ffmpegPath && finalPath && fs5.existsSync(finalPath)) {
         await tagMp3WithSpotifyMetadata(this.ffmpegPath, finalPath, spotifyTrack);
       }
@@ -9413,8 +9458,7 @@ var YtDlpEngine = class extends EventEmitter2 {
           run(true);
           return;
         }
-        const message = stderr.split(/\r?\n/).filter((l) => l.startsWith("ERROR:")).pop() || stderr.trim();
-        fail(`ytdlp:${code}`, message.slice(0, 400) || `yt-dlp exited with code ${code}`, kind);
+        fail(`ytdlp:${code}`, describeYtDlpError(stderr) || `yt-dlp exited with code ${code}`, kind);
       });
       cp.on("error", (err) => {
         cleanup();
@@ -9669,7 +9713,14 @@ var DownloadManager = class extends EventEmitter4 {
       ...input.headers || {}
     };
     let filename = input.filename ? sanitizeFilename(input.filename) : "";
-    if (filename && usesYtDlp(input.url, input.headers)) filename = shortenStem(filename);
+    if (filename && usesYtDlp(input.url, input.headers)) {
+      const active = [...this.tasks.values()].filter((x) => x.dir === dir && !isFinal(x.status));
+      filename = uniqueName(
+        dir,
+        shortenStem(filename),
+        (n) => active.some((x) => x.filename.toLowerCase() === n.toLowerCase())
+      );
+    }
     const t = {
       id: crypto3.randomUUID(),
       url: input.url,
@@ -11064,7 +11115,8 @@ async function probeUrl(url, baseDownloadDir, customHeaders, categoryDirs) {
         isMedia: true,
         audioOnly,
         defaultDir: targetDir,
-        audioDefaultDir
+        audioDefaultDir,
+        warning: describeYtDlpError(String(err.stderr ?? "")) || void 0
       };
     }
   }

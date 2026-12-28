@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { isAudioOnlySite, isMediaUrl, type MediaSizeEstimates, type UrlProbeResult } from "@downnux/shared";
+import { describeYtDlpError } from "./engine/ytdlp.ts";
 import { formatDuration, isSpotifyUrl, resolveSpotifyUrl } from "./engine/spotify.ts";
 import { logger } from "./log.ts";
 
@@ -399,6 +400,7 @@ export async function probeUrl(
         audioOnly,
         defaultDir: targetDir,
         audioDefaultDir,
+        warning: describeYtDlpError(String((err as { stderr?: unknown }).stderr ?? "")) || undefined,
       };
     }
   }

@@ -6,7 +6,7 @@ const ALLOWED_RPC_METHODS = new Set(["ping", "task.add", "task.list", "task.get"
 
 const AUDIO_PLATFORM_RE = /^https?:\/\/(?:[^/?#@]+\.)?(?:spotify\.com|spotify\.link|spoti\.fi|soundcloud\.com|bandcamp\.com)(?=[:/?#]|$)/i;
 const SPOTIFY_URL_RE = /(?:^|\.)(?:spotify\.com|spotify\.link|spoti\.fi)$/i;
-const VIDEO_PLATFORM_RE = /^https?:\/\/(?:[^/?#@]+\.)?(?:youtube\.com|youtu\.be|tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com)(?=[:/?#]|$)/i;
+const VIDEO_PLATFORM_RE = /^https?:\/\/(?:[^/?#@]+\.)?(?:youtube\.com|youtu\.be|tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com|kick\.com)(?=[:/?#]|$)/i;
 
 const DEFAULTS = {
   captureEnabled: true,

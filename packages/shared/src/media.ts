@@ -12,6 +12,7 @@ const VIDEO_HOSTS = [
   "dailymotion.com",
   "reddit.com",
   "facebook.com",
+  "kick.com",
 ];
 
 function parseHttpUrl(url: string): URL | null {

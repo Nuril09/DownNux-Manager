@@ -255,10 +255,11 @@ describe("batas koneksi", () => {
 });
 
 describe("routing situs media", () => {
-  const media = ["https://x.com/a/status/1", "https://www.youtube.com/watch?v=1", "https://m.facebook.com/v", "https://youtu.be/1"];
+  const media = ["https://x.com/a/status/1", "https://www.youtube.com/watch?v=1", "https://m.facebook.com/v", "https://youtu.be/1", "https://kick.com/a/videos/1"];
   const files = [
     "https://www.dropbox.com/s/a/file.zip?dl=1",
     "https://app.box.com/file.zip",
+    "https://sidekick.com/file.zip",
     "https://example.com/x.com/file.zip",
     "https://x.com.evil.example/a",
   ];

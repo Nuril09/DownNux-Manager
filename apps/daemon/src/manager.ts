@@ -13,6 +13,7 @@ import {
   safeJoin,
   sanitizeFilename,
   shortenStem,
+  uniqueName,
   unlinkQuiet,
 } from "./fsutil.ts";
 import { logger } from "./log.ts";
@@ -204,7 +205,13 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     };
 
     let filename = input.filename ? sanitizeFilename(input.filename) : "";
-    if (filename && usesYtDlp(input.url, input.headers)) filename = shortenStem(filename);
+    if (filename && usesYtDlp(input.url, input.headers)) {
+      // yt-dlp menganggap file bernama sama "sudah diunduh", padahal videonya bisa berbeda.
+      const active = [...this.tasks.values()].filter((x) => x.dir === dir && !isFinal(x.status));
+      filename = uniqueName(dir, shortenStem(filename), (n) =>
+        active.some((x) => x.filename.toLowerCase() === n.toLowerCase()),
+      );
+    }
 
     const t: StoredTask = {
       id: crypto.randomUUID(),

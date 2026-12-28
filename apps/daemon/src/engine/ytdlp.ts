@@ -13,7 +13,7 @@ import {
   type SpotifyTrackMetadata,
 } from "./spotify.ts";
 import { isAudioOnlySite, mediaSiteDomain } from "@downnux/shared";
-import { shortenStem } from "../fsutil.ts";
+import { AUDIO_SOURCE_TAG, shortenStem, uniqueName } from "../fsutil.ts";
 import { logger } from "../log.ts";
 
 const execFileAsync = promisify(execFile);
@@ -28,6 +28,25 @@ export function classifyYtDlpError(stderr: string): ErrorKind {
   if (NETWORK_ERROR.test(stderr)) return "transient";
   if (/fragment \d+ not found|did not get any data blocks/i.test(stderr)) return "limited";
   return "fatal";
+}
+
+const ERROR_HINTS: [RegExp, string][] = [
+  [
+    /certificate_?verify|certificate subject name/i,
+    "Koneksi ke situs ini dialihkan, biasanya karena diblokir penyedia internet.",
+  ],
+  [
+    /log ?in|logged.in|sign in|cookies|private|empty media response|rate-limit/i,
+    "Video ini mungkin butuh login. Buka di browser lalu unduh lewat ekstensi DownNux.",
+  ],
+  [/unable to obtain file audio codec/i, "Video ini tidak punya audio. Pilih format Video."],
+];
+
+/** Baris error terakhir yt-dlp, didahului penjelasan singkat jika penyebabnya dikenali. */
+export function describeYtDlpError(stderr: string): string {
+  const line = (stderr.split(/\r?\n/).filter((l) => l.startsWith("ERROR:")).pop() ?? stderr.trim()).slice(0, 300);
+  const hint = ERROR_HINTS.find(([re]) => re.test(line))?.[1];
+  return hint ? `${hint} (${line})` : line;
 }
 
 /**
@@ -278,7 +297,12 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
       resolvedFilename = `${resolvedFilename.replace(/\.mp4$/i, "")}.mp3`;
     }
 
+    const isNewName = resolvedFilename !== "" && resolvedFilename !== spec.filename;
     resolvedFilename = shortenStem(resolvedFilename);
+    if (isNewName) {
+      const inUse = new Set([...this.jobs.values()].filter((j) => j.status.state === "active").map((j) => j.status.path));
+      resolvedFilename = uniqueName(spec.dir, resolvedFilename, (n) => inUse.has(path.join(spec.dir, n)));
+    }
     // "%" di nama file bukan bagian dari template keluaran yt-dlp.
     const templateName = resolvedFilename.replaceAll("%", "%%");
 
@@ -322,8 +346,8 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
       const bitrateArg =
         audioQuality === "192" ? "192K" : audioQuality === "128" ? "128K" : "320K";
       const outputTemplate = resolvedFilename
-        ? `${templateName.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}.%(ext)s`
-        : "%(title)s.%(ext)s";
+        ? `${templateName.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}${AUDIO_SOURCE_TAG}.%(ext)s`
+        : `%(title)s${AUDIO_SOURCE_TAG}.%(ext)s`;
       args.push(
         "-f", "bestaudio/best",
         "-x",
@@ -368,7 +392,16 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
     }
 
     const finish = async () => {
-      const finalPath = status.finalPath || status.path;
+      let finalPath = status.finalPath || status.path;
+      if (finalPath.includes(`${AUDIO_SOURCE_TAG}.`)) {
+        const target = finalPath.replace(`${AUDIO_SOURCE_TAG}.`, ".");
+        try {
+          fs.renameSync(finalPath, target);
+          finalPath = status.finalPath = status.path = target;
+        } catch (err) {
+          log.warn(`Gagal mengganti nama ${finalPath}`, err);
+        }
+      }
       if (spotifyTrack && this.ffmpegPath && finalPath && fs.existsSync(finalPath)) {
         await tagMp3WithSpotifyMetadata(this.ffmpegPath, finalPath, spotifyTrack);
       }
@@ -426,8 +459,7 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
           run(true);
           return;
         }
-        const message = stderr.split(/\r?\n/).filter((l) => l.startsWith("ERROR:")).pop() || stderr.trim();
-        fail(`ytdlp:${code}`, message.slice(0, 400) || `yt-dlp exited with code ${code}`, kind);
+        fail(`ytdlp:${code}`, describeYtDlpError(stderr) || `yt-dlp exited with code ${code}`, kind);
       });
 
       cp.on("error", (err) => {

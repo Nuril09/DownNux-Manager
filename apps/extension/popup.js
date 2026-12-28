@@ -4,7 +4,7 @@
 const SPOTIFY_TRACK_RE = /^https?:\/\/(?:open|play)\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(track|episode)\/([a-zA-Z0-9]+)/i;
 const SPOTIFY_HOST_RE = /^https?:\/\/(?:open|play)\.spotify\.com/i;
 const AUDIO_PLATFORM_RE = /^https?:\/\/(?:[^/?#@]+\.)?(?:soundcloud\.com|bandcamp\.com)(?=[:/?#]|$)/i;
-const VIDEO_PLATFORM_RE = /^https?:\/\/(?:[^/?#@]+\.)?(?:youtube\.com\/(?:watch|shorts)|youtu\.be\/|(?:tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com)(?=[:/?#]|$))/i;
+const VIDEO_PLATFORM_RE = /^https?:\/\/(?:[^/?#@]+\.)?(?:youtube\.com\/(?:watch|shorts)|youtu\.be\/|(?:tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com|kick\.com)(?=[:/?#]|$))/i;
 
 function fmtBytes(n) {
   if (!n) return "Unknown size";

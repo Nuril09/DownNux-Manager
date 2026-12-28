@@ -9,7 +9,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { isMediaUrl, type RequestHeaders } from "@downnux/shared";
 import { TaskStore } from "../src/db.ts";
-import { YtDlpEngine, classifyYtDlpError, cookiesTxt } from "../src/engine/ytdlp.ts";
+import { YtDlpEngine, classifyYtDlpError, cookiesTxt, describeYtDlpError } from "../src/engine/ytdlp.ts";
 import type { JobStatus } from "../src/engine/types.ts";
 import { deleteYtDlpPartials, shortenStem } from "../src/fsutil.ts";
 import { DownloadManager } from "../src/manager.ts";
@@ -42,6 +42,13 @@ describe("aturan video", () => {
     assert.equal(classifyYtDlpError("ERROR: Video unavailable"), "fatal");
   });
 
+  it("menjelaskan penyebab yang umum", () => {
+    assert.match(describeYtDlpError("ERROR: [kick:vod] no alternative certificate subject name matches"), /^Koneksi .* diblokir/);
+    assert.match(describeYtDlpError("WARNING: x\nERROR: [Instagram] a: Instagram sent an empty media response"), /ekstensi DownNux/);
+    assert.equal(describeYtDlpError("ERROR: Video unavailable"), "ERROR: Video unavailable");
+    assert.equal(describeYtDlpError(""), "");
+  });
+
   it("cookie hanya berlaku untuk situs asalnya", () => {
     const yt = cookiesTxt("https://www.youtube.com/watch?v=1", "SID=a=b; __Host-X=1; kosong");
     assert.match(yt, /^\.youtube\.com\tTRUE\t\/\tTRUE\t0\tSID\ta=b$/m);
@@ -52,7 +59,7 @@ describe("aturan video", () => {
 
   it("membersihkan file sementara tanpa menyentuh file lain", () => {
     const dir = tmp();
-    const junk = ["A.mp4.part", "A.f137.mp4", "A.f140-drc.m4a.part", "A.mp4.ytdl", "A.mp4.part-Frag3.part", "A.temp.mp4"];
+    const junk = ["A.mp4.part", "A.f137.mp4", "A.f140-drc.m4a.part", "A.mp4.ytdl", "A.mp4.part-Frag3.part", "A.temp.mp4", "A.downnux-audio.webm.part"];
     const keep = ["A.srt", "A.final.mp4", "A 2.mp4.part", "AB.mp4.part"];
     for (const f of [...junk, ...keep]) fs.writeFileSync(path.join(dir, f), "");
     deleteYtDlpPartials(dir, "A.mp4");
@@ -222,6 +229,25 @@ describe("unduh HLS sungguhan", { skip }, () => {
     await until(id, (s) => s === "completed");
     assertVideo("putus.mp4");
     assert.ok(segments < 24 * 2, `harus melanjutkan, bukan mengulang dari nol (${segments} segmen)`);
+  });
+
+  it("audio dan video bernama sama di folder yang sama tidak saling menghapus", async () => {
+    const add = (filename: string, format: string) =>
+      m.add({ url: `${base}/v/master.m3u8`, dir: dl, filename, headers: { format } }).id;
+    const done = (s: string) => s === "completed" || s === "failed";
+    const ids = [add("sama.mp4", "video"), add("sama.mp3", "audio"), add("sama.mp4", "video")];
+    const names = [];
+    for (const id of ids) {
+      const t = await until(id, done);
+      assert.equal(t.status, "completed", t.error?.message);
+      names.push(t.filename);
+    }
+    // Audio menyusul setelah videonya sudah ada.
+    names.push((await until(add("sama.mp3", "audio"), done)).filename);
+    assert.deepEqual(names, ["sama.mp4", "sama.mp3", "sama (2).mp4", "sama (2).mp3"]);
+    assert.deepEqual(fs.readdirSync(dl).filter((f) => f.startsWith("sama")).sort(), [...names].sort());
+    assertVideo("sama.mp4");
+    assertVideo("sama (2).mp4");
   });
 
   it("batal membersihkan file sementara", async () => {
