@@ -1,0 +1,21 @@
+//! Daemon DownNux Manager.
+pub mod access;
+pub mod app;
+pub mod aria2;
+pub mod client;
+pub mod db;
+pub mod engine;
+pub mod fsutil;
+pub mod http;
+pub mod log;
+pub mod manager;
+pub mod media;
+pub mod model;
+pub mod paths;
+pub mod probe;
+pub mod proc;
+pub mod scheduler;
+pub mod server;
+pub mod settings;
+pub mod spotify;
+pub mod ytdlp;

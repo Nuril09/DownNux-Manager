@@ -30,8 +30,7 @@
   "bundle": {
     "active": true,
     "resources": [
-      "bin/**/*",
-      "engine/**/*"
+      "bin/**/*"
     ],
     "targets": [
       "deb",
@@ -51,13 +50,15 @@
       "deb": {
         "depends": [
           "aria2",
+          "libssl3",
           "libwebkit2gtk-4.1-0"
         ]
       }
     },
     "windows": {
       "nsis": {
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer-hooks.nsh"
       }
     },
     "macOS": {

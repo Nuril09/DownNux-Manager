@@ -10,26 +10,26 @@
     "node": ">=22"
   },
   "scripts": {
-    "daemon": "tsx apps/daemon/src/main.ts",
-    "daemon:bundle": "esbuild apps/daemon/src/main.ts --bundle --platform=node --format=esm --target=node22 --external:node:sqlite --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=src-tauri/engine/daemon.mjs --alias:@downnux/shared=./packages/shared/src/index.ts --alias:@downnux/shared/node=./packages/shared/src/node/index.ts",
-    "cli": "tsx apps/daemon/src/cli.ts",
+    "daemon": "cargo run --manifest-path src-tauri/Cargo.toml -p downnux-daemon --",
+    "daemon:build": "node scripts/build-daemon.mjs",
     "gui": "npm --prefix apps/gui run dev",
     "gui:build": "npm --prefix apps/gui run build",
     "web": "npm --prefix apps/web run dev",
     "web:build": "npm --prefix apps/web run build",
     "web:preview": "npm --prefix apps/web run preview",
     "range-server": "tsx tools/range-server/server.ts",
-    "test": "node --import tsx --test apps/daemon/test/*.test.ts",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml -p downnux-daemon && cargo build --manifest-path src-tauri/Cargo.toml -p downnux-daemon && node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc -p .",
-    "measure-mem": "tsx scripts/measure-mem.ts",
+    "measure-mem": "node scripts/measure-mem.mjs",
     "install-dev": "bash scripts/install-dev.sh"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4",
     "@types/node": "^22.10.0",
-    "esbuild": "^0.28.2",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "ws": "^8.22.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -1,0 +1,47 @@
+[package]
+name = "downnux-daemon"
+version = "0.0.8"
+description = "DownNux Manager background daemon"
+license = "GPL-3.0"
+edition = "2021"
+
+[lib]
+name = "downnux_daemon"
+
+[[bin]]
+name = "downnuxd"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+percent-encoding = "2"
+regex = "1"
+# native-tls memakai TLS bawaan OS, jadi tidak butuh kompiler C di Windows.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "socks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "process", "io-util", "time", "sync", "signal", "fs"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+# Windows sudah membawa SQLite (winsqlite3.dll); sistem lain memakai salinan yang ikut dikompilasi.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Wdk_System_SystemServices",
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+libsqlite3-sys = { version = "0.38", features = ["bundled"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

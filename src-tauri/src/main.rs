@@ -98,92 +98,30 @@ fn start_daemon_if_needed(app: &tauri::AppHandle) {
     }
     candidate_dirs.push(PathBuf::from("."));
 
-    let mut daemon_js: Option<PathBuf> = None;
-    let mut node_bin: Option<PathBuf> = None;
-    let mut bin_dir: Option<PathBuf> = None;
+    let name = format!("downnuxd{}", std::env::consts::EXE_SUFFIX);
+    let daemon = candidate_dirs.iter().map(|d| d.join("bin").join(&name)).find(|p| p.is_file());
+    let Some(daemon) = daemon.map(strip_unc) else {
+        write_boot_log(&log_path, &format!("[DownNux] {} not found in: {:?}", name, candidate_dirs));
+        return;
+    };
 
-    let node_name = if cfg!(windows) { "node.exe" } else { "node" };
-
-    for dir in &candidate_dirs {
-        let script = dir.join("engine").join("daemon.mjs");
-        if script.exists() && daemon_js.is_none() {
-            daemon_js = Some(strip_unc(script));
-        }
-        let node_path = dir.join("bin").join(node_name);
-        if node_path.exists() && node_bin.is_none() {
-            node_bin = Some(strip_unc(node_path));
-        }
-        let b_dir = dir.join("bin");
-        if b_dir.exists() && bin_dir.is_none() {
-            bin_dir = Some(strip_unc(b_dir));
+    // aria2c, yt-dlp, and ffmpeg sit next to downnuxd, which looks there first.
+    let mut cmd = std::process::Command::new(&daemon);
+    cmd.stdin(Stdio::null());
+    if let Ok(log) = OpenOptions::new().create(true).append(true).open(&log_path) {
+        if let Ok(copy) = log.try_clone() {
+            cmd.stdout(Stdio::from(log)).stderr(Stdio::from(copy));
         }
     }
-
-    if let Some(daemon_script) = daemon_js {
-        let node_exec = node_bin.unwrap_or_else(|| PathBuf::from(node_name));
-        write_boot_log(
-            &log_path,
-            &format!(
-                "[DownNux] Spawning daemon: node={:?} script={:?} bin_dir={:?}",
-                node_exec, daemon_script, bin_dir
-            ),
-        );
-
-        let mut cmd = std::process::Command::new(&node_exec);
-        cmd.arg("--no-warnings").arg(&daemon_script);
-
-        if let Some(app_root) = daemon_script.parent().and_then(|p| p.parent()) {
-            cmd.current_dir(app_root);
-        }
-
-        if let Some(ref b) = bin_dir {
-            cmd.env("DOWNNUX_BIN_DIR", b);
-            let mut paths: Vec<PathBuf> = vec![b.clone()];
-            if let Some(current_path) = std::env::var_os("PATH") {
-                paths.extend(std::env::split_paths(&current_path));
-            }
-            if let Ok(joined) = std::env::join_paths(paths) {
-                cmd.env("PATH", joined);
-            }
-        }
-
-        cmd.stdin(Stdio::null());
-        if let Ok(stdout_file) = OpenOptions::new().create(true).append(true).open(&log_path) {
-            if let Ok(stderr_file) = stdout_file.try_clone() {
-                cmd.stdout(Stdio::from(stdout_file));
-                cmd.stderr(Stdio::from(stderr_file));
-            }
-        }
-
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x08000000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
-
-        match cmd.spawn() {
-            Ok(child) => {
-                write_boot_log(
-                    &log_path,
-                    &format!("[DownNux] Daemon spawned cleanly with PID {}", child.id()),
-                );
-            }
-            Err(e) => {
-                write_boot_log(
-                    &log_path,
-                    &format!("[DownNux] ERROR spawning daemon: {}", e),
-                );
-            }
-        }
-    } else {
-        write_boot_log(
-            &log_path,
-            &format!(
-                "[DownNux] daemon.mjs not found in candidates: {:?}",
-                candidate_dirs
-            ),
-        );
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    match cmd.spawn() {
+        Ok(child) => write_boot_log(&log_path, &format!("[DownNux] Started {:?} with PID {}", daemon, child.id())),
+        Err(e) => write_boot_log(&log_path, &format!("[DownNux] ERROR starting {:?}: {}", daemon, e)),
     }
 }
 

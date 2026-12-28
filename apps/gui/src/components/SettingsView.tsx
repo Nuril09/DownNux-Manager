@@ -37,6 +37,8 @@ export interface SettingsData {
   maxConcurrent: number;
   autoResumeOnStart: boolean;
   retryCount: number;
+  /** Kosong = koneksi langsung. */
+  networkProxy: string;
   showPreDownloadDialog: boolean;
   notifyOnStart: boolean;
   notifyOnComplete: boolean;
@@ -580,6 +582,29 @@ export function SettingsView({
                       setFormData({ ...formData, maxConcurrent: parseInt(e.target.value) || 3 })
                     }
                     className="w-full accent-[#6554c0] cursor-pointer"
+                  />
+                </div>
+
+                {/* Network Proxy */}
+                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+                  <label htmlFor="network-proxy" className="block text-[12px] font-bold text-[#202631] dark:text-white mb-1">
+                    Network Proxy
+                  </label>
+                  <p className="text-[11px] text-[#6e7685] dark:text-[#8f96a8] mb-2.5">
+                    {lang === "en"
+                      ? "For sites your ISP blocks, such as Kick. Applies to video sites; regular files use it only for http:// proxies. Leave empty for a direct connection."
+                      : "Untuk situs yang diblokir penyedia internet, misalnya Kick. Berlaku untuk situs video; file biasa hanya memakai proxy http://. Kosongkan untuk koneksi langsung."}
+                  </p>
+                  <input
+                    id="network-proxy"
+                    type="text"
+                    spellCheck={false}
+                    autoComplete="off"
+                    maxLength={512}
+                    placeholder="socks5://127.0.0.1:1080"
+                    value={formData.networkProxy}
+                    onChange={(e) => setFormData({ ...formData, networkProxy: e.target.value })}
+                    className="w-full px-3 py-1.5 rounded-[6px] text-[12px] bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border border-[#e7e9ef] dark:border-[#2a2d40] outline-none focus:border-[#6554c0]"
                   />
                 </div>
 

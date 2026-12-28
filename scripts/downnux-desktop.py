@@ -57,21 +57,15 @@ def ensure_services():
         except Exception:
             pass
         if not is_daemon_running():
-            daemon_script = os.path.join(APP_DIR, "apps/daemon/dist/main-standalone.mjs")
-            if not os.path.exists(daemon_script):
-                daemon_script = os.path.join(APP_DIR, "apps/daemon/dist/main.mjs")
-            if not os.path.exists(daemon_script):
-                for candidate in [
-                    "/app/lib/downnux-manager/apps/daemon/dist/main-standalone.mjs",
-                    "/app/lib/downnux-manager/apps/daemon/dist/main.mjs",
-                    "/usr/lib/downnux-manager/apps/daemon/dist/main-standalone.mjs",
-                    "/usr/lib/downnux-manager/apps/daemon/dist/main.mjs"
-                ]:
-                    if os.path.exists(candidate):
-                        daemon_script = candidate
-                        break
-            if os.path.exists(daemon_script):
-                subprocess.Popen([NODE_BIN, daemon_script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for candidate in [
+                os.path.join(APP_DIR, "bin/downnuxd"),
+                os.path.join(APP_DIR, "src-tauri/bin/downnuxd"),
+                "/app/lib/downnux-manager/bin/downnuxd",
+                "/usr/lib/downnux-manager/bin/downnuxd",
+            ]:
+                if os.path.exists(candidate):
+                    subprocess.Popen([candidate], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                    break
 
     # 2. Start GUI server if not running
     try:

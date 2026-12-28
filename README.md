@@ -117,7 +117,7 @@ Engineered and maintained by [**HoodTech**](https://hoodtech.my.id/).
 
 ### Windows (10 / 11 64-bit) — Standalone Installer
 
-Download the official NSIS installer. All dependencies (`node.exe`, `aria2c.exe`, `yt-dlp.exe`, `ffmpeg.exe`, and `daemon.mjs`) are bundled automatically:
+Download the official NSIS installer. All dependencies (`downnuxd.exe`, `aria2c.exe`, `yt-dlp.exe`, `ffmpeg.exe`, and the `node.exe` that yt-dlp needs for YouTube) are bundled automatically:
 
 1. Download [**DownNux.Manager_0.0.8_x64-setup.exe**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_x64-setup.exe).
 2. Double-click the installer and complete the setup.
@@ -127,7 +127,7 @@ Download the official NSIS installer. All dependencies (`node.exe`, `aria2c.exe`
 
 ### macOS (Apple Silicon & Intel) — Disk Image
 
-1. Download [**DownNux.Manager_0.0.8_aarch64.dmg**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_aarch64.dmg) (Apple Silicon) or Universal portable zip.
+1. Download [**DownNux.Manager_0.0.8_aarch64.dmg**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_aarch64.dmg) (Apple Silicon).
 2. Open the `.dmg` file and drag **DownNux Manager** into your `/Applications` folder.
 3. Open DownNux Manager from Launchpad or Spotlight.
 
@@ -217,6 +217,22 @@ downnux pause <task-id>
 downnux resume <task-id>
 ```
 
+### 5. Sites Blocked by Your ISP
+
+If a site such as Kick is blocked on your network, set **Settings → Connection → Network Proxy** to an HTTP or SOCKS proxy (for example `socks5://127.0.0.1:1080`), or use a VPN. Video sites always go through the proxy; regular file downloads use it only for `http://` proxies.
+
+---
+
+## Development
+
+```bash
+pnpm install
+pnpm daemon          # run the background daemon (Rust)
+pnpm gui             # run the GUI at http://localhost:1420
+pnpm test            # Rust unit tests + end-to-end tests (needs aria2, yt-dlp, ffmpeg)
+pnpm daemon:build    # release build into src-tauri/bin, required before `pnpm tauri build`
+```
+
 ---
 
 ## Architecture
@@ -229,12 +245,12 @@ downnux resume <task-id>
 └──────────────────────────┬─────────────────────────────┘
                            │ Native Messaging (stdio)
 ┌──────────────────────────▼─────────────────────────────┐
-│                 apps/native-host                       │
+│               downnuxd native-host                     │
 │    Native Messaging Bridge (Validates & Forwards)      │
 └──────────────────────────┬─────────────────────────────┘
                            │ Localhost HTTP/WebSocket (Port 44990)
 ┌──────────────────────────▼─────────────────────────────┐
-│                   apps/daemon                          │
+│          downnuxd (Rust, src-tauri/daemon)             │
 │   Background Service (Auto-Launched by Tauri / systemd)│
 │   Hybrid Engine: aria2c (Files/Torrents) + yt-dlp      │
 │   SQLite Write-Ahead Logging (WAL) State Database      │

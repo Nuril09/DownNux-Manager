@@ -1,0 +1,43 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 ffmpeg libssl-dev libwebkit2gtk-4.1-dev
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install aria2 ffmpeg
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        run: choco install -y aria2 ffmpeg
+      - name: Install yt-dlp
+        run: pipx install yt-dlp
+      - run: npm install -g pnpm@10
+      - run: pnpm install
+      - run: pnpm typecheck
+      - run: pnpm gui:build
+      - run: pnpm test

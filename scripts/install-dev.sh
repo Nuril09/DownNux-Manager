@@ -7,58 +7,31 @@ set -e
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Resolve esbuild binary
-if command -v esbuild >/dev/null 2>&1; then
-  ESBUILD="esbuild"
-elif [ -x "$ROOT_DIR/node_modules/.bin/esbuild" ]; then
-  ESBUILD="$ROOT_DIR/node_modules/.bin/esbuild"
-elif [ -x "$ROOT_DIR/node_modules/.pnpm/node_modules/.bin/esbuild" ]; then
-  ESBUILD="$ROOT_DIR/node_modules/.pnpm/node_modules/.bin/esbuild"
-else
-  ESBUILD=$(find "$ROOT_DIR/node_modules" -name esbuild -type f -perm /111 2>/dev/null | head -n 1)
-fi
-
 echo "=== DownNux Manager Setup by HoodTech ==="
 
 # 1. Generate Extension Key and ID
 EXT_ID=$(node --import tsx "$ROOT_DIR/scripts/extension-id.ts")
 echo "[✓] Browser Extension ID: $EXT_ID"
 
-# 2. Build Daemon and Native Host
-echo "[*] Building daemon & CLI..."
-mkdir -p "$ROOT_DIR/apps/daemon/dist"
-"$ESBUILD" "$ROOT_DIR/apps/daemon/src/main.ts" \
-  --bundle --platform=node --format=esm --target=node22 \
-  --packages=external --outfile="$ROOT_DIR/apps/daemon/dist/main.mjs" \
-  --alias:@downnux/shared="$ROOT_DIR/packages/shared/src/index.ts" \
-  --alias:@downnux/shared/node="$ROOT_DIR/packages/shared/src/node/index.ts"
+# 2. Build Daemon (also the CLI and browser bridge)
+echo "[*] Building daemon..."
+node "$ROOT_DIR/scripts/build-daemon.mjs"
 
-"$ESBUILD" "$ROOT_DIR/apps/daemon/src/cli.ts" \
-  --bundle --platform=node --format=esm --target=node22 \
-  --outfile="$ROOT_DIR/apps/daemon/dist/cli.mjs" \
-  --alias:@downnux/shared="$ROOT_DIR/packages/shared/src/index.ts" \
-  --alias:@downnux/shared/node="$ROOT_DIR/packages/shared/src/node/index.ts"
-
-echo "[*] Building browser integration bridge..."
-mkdir -p "$ROOT_DIR/apps/native-host/dist"
-"$ESBUILD" "$ROOT_DIR/apps/native-host/src/main.ts" \
-  --bundle --platform=node --format=esm --target=node22 \
-  --outfile="$ROOT_DIR/apps/native-host/dist/host.mjs" \
-  --alias:@downnux/shared="$ROOT_DIR/packages/shared/src/index.ts" \
-  --alias:@downnux/shared/node="$ROOT_DIR/packages/shared/src/node/index.ts"
-
-cat > "$ROOT_DIR/apps/native-host/dist/downnux-native-host" <<EOF
+mkdir -p "$HOME/.local/bin"
+HOST_PATH="$HOME/.local/bin/downnux-native-host"
+cat > "$HOST_PATH" <<EOF
 #!/bin/sh
-exec /usr/bin/node "$ROOT_DIR/apps/native-host/dist/host.mjs" "\$@"
+exec "$ROOT_DIR/src-tauri/bin/downnuxd" native-host "\$@"
 EOF
-chmod +x "$ROOT_DIR/apps/native-host/dist/downnux-native-host"
-echo "[✓] Browser integration built at: $ROOT_DIR/apps/native-host/dist/downnux-native-host"
+chmod +x "$HOST_PATH"
+echo "[✓] Browser integration built at: $HOST_PATH"
 
 # 3. Create CLI & Native GUI wrappers in ~/.local/bin and project root
 mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/downnux" <<EOF
 #!/bin/sh
-exec /usr/bin/node "$ROOT_DIR/apps/daemon/dist/cli.mjs" "\$@"
+[ \$# -gt 0 ] || set -- help
+exec "$ROOT_DIR/src-tauri/bin/downnuxd" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/downnux"
 
@@ -69,12 +42,6 @@ EOF
 chmod +x "$HOME/.local/bin/downnux-gui"
 
 # Ensure root wrappers also exist
-cat > "$ROOT_DIR/downnux" <<EOF
-#!/bin/sh
-exec /usr/bin/node "$ROOT_DIR/apps/daemon/dist/cli.mjs" "\$@"
-EOF
-chmod +x "$ROOT_DIR/downnux"
-
 cat > "$ROOT_DIR/downnux-gui" <<EOF
 #!/bin/sh
 exec python3 "$ROOT_DIR/scripts/downnux-desktop.py" "\$@"
@@ -114,8 +81,6 @@ echo "[✓] Native GUI installed: $HOME/.local/bin/downnux-gui"
 echo "[✓] Desktop shortcut installed: ~/.local/share/applications/downnux-manager.desktop"
 
 # 4. Install Browser Integration Manifests for Chrome, Brave, Chromium, Edge, and Firefox
-HOST_PATH="$ROOT_DIR/apps/native-host/dist/downnux-native-host"
-
 # Chromium-based Manifest
 CHROMIUM_MANIFEST=$(cat <<EOF
 {
@@ -173,7 +138,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=$ROOT_DIR
-ExecStart=/usr/bin/node "$ROOT_DIR/apps/daemon/dist/main.mjs"
+ExecStart="$ROOT_DIR/src-tauri/bin/downnuxd"
 Restart=on-failure
 RestartSec=3
 KillMode=process

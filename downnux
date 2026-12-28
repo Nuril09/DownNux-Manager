@@ -1,2 +1,4 @@
 #!/bin/sh
-exec /usr/bin/node "/home/nurilhuda155/Documents/Project-Code/Download Manager/apps/daemon/dist/cli.mjs" "$@"
+# Jalankan `pnpm daemon:build` atau `pnpm install-dev` lebih dulu.
+[ $# -gt 0 ] || set -- help
+exec "$(dirname "$(readlink -f "$0")")/src-tauri/bin/downnuxd" "$@"

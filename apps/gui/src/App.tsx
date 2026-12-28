@@ -182,6 +182,7 @@ export function App() {
     maxConcurrent: 3,
     autoResumeOnStart: true,
     retryCount: 5,
+    networkProxy: "",
     showPreDownloadDialog: true,
     notifyOnStart: true,
     notifyOnComplete: true,
@@ -476,7 +477,7 @@ export function App() {
       });
       const json = await res.json();
       if (json.error) return json.error.message || "Unknown error";
-      setSettingsData(next);
+      setSettingsData({ ...next, ...json.result });
       if (next.language) setLang(next.language);
       if (next.defaultConnections) setNewConnections(next.defaultConnections);
       return null;

@@ -27,10 +27,10 @@ jobs:
         run: |
           pnpm install
           pnpm run gui:build
-      - name: Bundle Standalone Daemon & Prepare Windows Binaries
+      - name: Build Daemon & Prepare Windows Binaries
         shell: pwsh
         run: |
-          pnpm run daemon:bundle
+          pnpm run daemon:build
           New-Item -ItemType Directory -Force -Path "src-tauri/bin"
           
           # Copy Node.js executable from runner
@@ -64,14 +64,13 @@ jobs:
           }
 
           Get-ChildItem -Path "src-tauri\bin"
-          Get-ChildItem -Path "src-tauri\engine"
       - name: Smoke Test Windows Daemon & Aria2 Engine
         shell: pwsh
         run: |
           $env:DOWNNUX_BIN_DIR = (Resolve-Path "src-tauri\bin").Path
           $env:DOWNNUX_PORT = "44990"
           $env:UNDUH_HOME = "$env:RUNNER_TEMP\downnux-smoke-win"
-          $proc = Start-Process -FilePath "src-tauri\bin\node.exe" -ArgumentList "--no-warnings","src-tauri\engine\daemon.mjs" -PassThru -NoNewWindow
+          $proc = Start-Process -FilePath "src-tauri\bin\downnuxd.exe" -PassThru -NoNewWindow
           try {
             $ready = $false
             for ($i = 0; $i -lt 40; $i++) {
@@ -139,9 +138,9 @@ jobs:
         run: |
           pnpm install
           pnpm run gui:build
-      - name: Bundle Standalone Daemon & Prepare macOS Binaries
+      - name: Build Daemon & Prepare macOS Binaries
         run: |
-          pnpm run daemon:bundle
+          pnpm run daemon:build
           mkdir -p src-tauri/bin
 
           # Copy Node.js executable
@@ -160,10 +159,9 @@ jobs:
 
           chmod +x src-tauri/bin/*
           ls -la src-tauri/bin/
-          ls -la src-tauri/engine/
       - name: Smoke Test macOS Daemon & Aria2 Engine
         run: |
-          DOWNNUX_BIN_DIR="$(pwd)/src-tauri/bin" DOWNNUX_PORT=44990 UNDUH_HOME="${RUNNER_TEMP}/downnux-smoke-mac" ./src-tauri/bin/node --no-warnings ./src-tauri/engine/daemon.mjs &
+          DOWNNUX_BIN_DIR="$(pwd)/src-tauri/bin" DOWNNUX_PORT=44990 UNDUH_HOME="${RUNNER_TEMP}/downnux-smoke-mac" ./src-tauri/bin/downnuxd &
           DPID=$!
           READY=0
           for i in $(seq 1 40); do
@@ -209,16 +207,16 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf aria2 ffmpeg zip
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libssl-dev patchelf aria2 ffmpeg zip
       - name: Install pnpm
         run: npm install -g pnpm@10
       - name: Install dependencies & Build
         run: |
           pnpm install
           pnpm run gui:build
-      - name: Bundle Standalone Daemon & Prepare Linux Binaries
+      - name: Build Daemon & Prepare Linux Binaries
         run: |
-          pnpm run daemon:bundle
+          pnpm run daemon:build
           mkdir -p src-tauri/bin
 
           cp "$(which node)" src-tauri/bin/node
@@ -228,10 +226,9 @@ jobs:
           curl -L "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp" -o src-tauri/bin/yt-dlp
           chmod +x src-tauri/bin/*
           ls -la src-tauri/bin/
-          ls -la src-tauri/engine/
       - name: Smoke Test Linux Daemon & Aria2 Engine
         run: |
-          DOWNNUX_BIN_DIR="$(pwd)/src-tauri/bin" DOWNNUX_PORT=44990 UNDUH_HOME="${RUNNER_TEMP}/downnux-smoke-linux" ./src-tauri/bin/node --no-warnings ./src-tauri/engine/daemon.mjs &
+          DOWNNUX_BIN_DIR="$(pwd)/src-tauri/bin" DOWNNUX_PORT=44990 UNDUH_HOME="${RUNNER_TEMP}/downnux-smoke-linux" ./src-tauri/bin/downnuxd &
           DPID=$!
           READY=0
           for i in $(seq 1 40); do
@@ -260,8 +257,6 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage
             dist/downnux-manager_*_amd64.deb
             dist/downnux-manager_*_linux_x64.tar.gz
-            dist/downnux-manager_*_windows_x64.zip
-            dist/downnux-manager_*_macos_universal.zip
       - name: Publish Linux Packages to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -270,8 +265,6 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
             dist/downnux-manager_*_linux_x64.tar.gz
-            dist/downnux-manager_*_windows_x64.zip
-            dist/downnux-manager_*_macos_universal.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
