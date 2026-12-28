@@ -137,7 +137,7 @@ export function AnatomyRig({ theme, lang }: AnatomyRigProps) {
       >
         <div className="flex items-center space-x-2">
           <span className="font-bold text-[#6554c0] dark:text-[#a79be8]">Fig 1.</span>
-          <span className="text-[#3b4154] dark:text-[#c4cbde]">32-CHANNEL RANGE DISTRIBUTOR & WAL VAULT</span>
+          <span className="text-[#3b4154] dark:text-[#c4cbde]">16-CHANNEL RANGE DISTRIBUTOR & WAL VAULT</span>
         </div>
         <div className="flex items-center space-x-2">
           <span
@@ -163,7 +163,7 @@ export function AnatomyRig({ theme, lang }: AnatomyRigProps) {
           viewBox="0 0 680 340"
           className="w-full max-w-[680px] h-auto select-none"
           role="img"
-          aria-label="Interactive isometric technical illustration of DownNux 32-channel range download distributor and SQLite WAL recovery engine"
+          aria-label="Interactive isometric technical illustration of DownNux 16-channel range download distributor and SQLite WAL recovery engine"
         >
           <defs>
             {/* Soft ground shadow */}
@@ -443,7 +443,7 @@ export function AnatomyRig({ theme, lang }: AnatomyRigProps) {
             {lang === "en" ? "Channels:" : "Kanal Koneksi:"}
           </span>
           <div className="inline-flex rounded-[6px] border border-[#d1d5db] dark:border-[#374151] p-0.5 bg-white dark:bg-[#1f2438]">
-            {([1, 8, 16, 32] as ConnectionCount[]).map((num) => (
+            {([1, 8, 16] as ConnectionCount[]).map((num) => (
               <button
                 key={num}
                 type="button"

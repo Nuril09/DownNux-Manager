@@ -23,7 +23,7 @@ export const COMPARISON_DATA = [
     },
     browser: { en: "Single stream", id: "1 koneksi tunggal" },
     traditional: { en: "4 to 8 connections", id: "4 sampai 8 koneksi" },
-    downnux: { en: "Up to 32 parallel connections", id: "Hingga 32 koneksi paralel" },
+    downnux: { en: "Up to 16 parallel connections", id: "Hingga 16 koneksi paralel" },
   },
   {
     feature: {

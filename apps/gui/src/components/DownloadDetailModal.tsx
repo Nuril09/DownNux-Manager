@@ -249,6 +249,12 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
           </div>
         </div>
 
+        {task.error && (
+          <div role="alert" className="px-5 py-2 text-[11px] font-medium text-[#c34a4a] dark:text-[#ff8a8a] bg-[#c34a4a]/10 flex-shrink-0">
+            {task.error.message}
+          </div>
+        )}
+
         {/* Big Progres & Speed Metrics */}
         <div className="px-5 py-3.5 bg-[#f7f8fa]/60 dark:bg-[#12131b]/60 border-b border-[#e7e9ef] dark:border-[#2a2c3d] flex-shrink-0">
           {/* Main Progress Bar */}

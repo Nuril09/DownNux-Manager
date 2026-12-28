@@ -9,9 +9,9 @@
  */
 import { spawn } from "node:child_process";
 import { DaemonClient, DaemonRpcError, getAppPaths } from "@downnux/shared/node";
-import type { Method } from "@downnux/shared";
+import { EXTENSION_METHODS, type Method } from "@downnux/shared";
 
-const ALLOWED = new Set<Method>(["ping", "task.add", "task.list", "task.get", "task.pause", "task.resume"]);
+const ALLOWED = new Set<Method>(EXTENSION_METHODS);
 const MAX_IN = 4 * 1024 * 1024; // Chrome membatasi pesan ke host 4 GB, kita jauh lebih ketat.
 
 interface InMsg {

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,27 +20,58 @@ const daemonEntry = path.resolve(here, "../src/main.ts");
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Windows tidak punya Unix socket di daemon, jadi tes memakai HTTP RPC di sana. */
+const WIN = process.platform === "win32";
+type Client = Pick<DaemonClient, "connect" | "call" | "close">;
+
+function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const srv = net.createServer().listen(0, "127.0.0.1", () => {
+      const { port } = srv.address() as net.AddressInfo;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+function httpClient(port: number): Client {
+  return {
+    connect: async () => {},
+    close: () => {},
+    call: async (method: string, params: unknown = {}) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/rpc`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method, params }),
+      });
+      const json = (await res.json()) as { result?: any; error?: { code: string; message: string } };
+      if (json.error) throw Object.assign(new Error(json.error.message), { code: json.error.code });
+      return json.result;
+    },
+  };
+}
+
 class Harness {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "unduh-test-"));
   dl = path.join(this.home, "dl");
   proc: ChildProcess | null = null;
-  client: DaemonClient | null = null;
+  client: Client | null = null;
   log = "";
 
   get socket() {
     return path.join(this.home, "run", "daemon.sock");
   }
 
-  async start(): Promise<DaemonClient> {
+  async start(): Promise<Client> {
+    const port = WIN ? await freePort() : 0;
     fs.mkdirSync(this.dl, { recursive: true });
     this.proc = spawn(process.execPath, ["--import", "tsx", "--no-warnings", daemonEntry], {
-      env: { ...process.env, UNDUH_HOME: this.home, UNDUH_LOG_LEVEL: "debug" },
+      env: { ...process.env, UNDUH_HOME: this.home, UNDUH_LOG_LEVEL: "debug", DOWNNUX_PORT: String(port) },
       stdio: ["ignore", "ignore", "pipe"],
     });
     this.proc.stderr!.on("data", (d) => (this.log += d));
     const deadline = Date.now() + 15_000;
     for (;;) {
-      const c = new DaemonClient(this.socket);
+      const c = WIN ? httpClient(port) : new DaemonClient(this.socket);
       try {
         await c.connect(500);
         await c.call("ping");
@@ -80,7 +112,7 @@ class Harness {
 }
 
 async function waitFor(
-  c: DaemonClient,
+  c: Client,
   id: string,
   pred: (t: Task) => boolean,
   timeoutMs = 30_000,
@@ -104,7 +136,7 @@ function sha256File(p: string): string {
 describe("daemon e2e", () => {
   let srv: RangeServer;
   const h = new Harness();
-  let c: DaemonClient;
+  let c: Client;
 
   before(async () => {
     srv = await startRangeServer();

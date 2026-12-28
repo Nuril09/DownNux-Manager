@@ -73,15 +73,27 @@ async function main(): Promise<void> {
     "task.add": (p) => manager.add(p),
     "task.list": () => manager.list(),
     "task.get": (p) => manager.get(p.id),
-    "task.pause": (p) => manager.pause(p.id),
-    "task.resume": (p) => manager.resume(p.id),
+    "task.pause": (p) => {
+      schedulerEngine.onUserPause([p.id]);
+      return manager.pause(p.id);
+    },
+    "task.resume": (p) => {
+      schedulerEngine.onUserResume([p.id]);
+      return manager.resume(p.id);
+    },
     "task.cancel": (p) => manager.cancel(p.id, p.keepPartial),
     "task.remove": async (p) => {
       await manager.remove(p.id, p.deleteFile);
       return { ok: true } as const;
     },
-    "task.pauseAll": async () => ({ count: await manager.pauseAll() }),
-    "task.resumeAll": () => ({ count: manager.resumeAll() }),
+    "task.pauseAll": async () => {
+      schedulerEngine.onUserPause(manager.list().map((t) => t.id));
+      return { count: await manager.pauseAll() };
+    },
+    "task.resumeAll": () => {
+      schedulerEngine.onUserResume(manager.list().map((t) => t.id));
+      return { count: manager.resumeAll() };
+    },
     "task.openFolder": (p) => manager.openFolder(p.id),
     "task.openFile": (p) => manager.openFile(p.id),
     "task.repair": (p) => manager.repair(p.id),

@@ -3361,7 +3361,7 @@ var require_websocket_server = __commonJS({
     var WebSocket2 = require_websocket();
     var { CLOSE_TIMEOUT, GUID, kWebSocket } = require_constants();
     var keyRegex = /^[+/0-9A-Za-z]{22}==$/;
-    var RUNNING = 0;
+    var RUNNING2 = 0;
     var CLOSING = 1;
     var CLOSED = 2;
     var WebSocketServer2 = class extends EventEmitter5 {
@@ -3466,7 +3466,7 @@ var require_websocket_server = __commonJS({
           this._shouldEmitClose = false;
         }
         this.options = options;
-        this._state = RUNNING;
+        this._state = RUNNING2;
       }
       /**
        * Returns the bound address, the address family name, and port of the server
@@ -3660,7 +3660,7 @@ var require_websocket_server = __commonJS({
             "server.handleUpgrade() was called more than once with the same socket, possibly due to a misconfiguration"
           );
         }
-        if (this._state > RUNNING) return abortHandshake(socket, 503);
+        if (this._state > RUNNING2) return abortHandshake(socket, 503);
         const digest = createHash("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
@@ -3756,6 +3756,7 @@ import { execFile as execFile4, spawn as spawn5 } from "node:child_process";
 
 // packages/shared/src/constants.ts
 var APP_ID = "downnux";
+var CHROME_EXTENSION_ID = "jdhhdpoliajghadogfdhbcjmnjhflcje";
 var PROTOCOL_VERSION = 1;
 var LIMITS = {
   /** aria2 membatasi max-connection-per-server di 16. Lihat docs/decisions.md. */
@@ -7968,8 +7969,49 @@ var MethodParams = {
   "app.checkUpdate": external_exports.object({}).optional(),
   "app.rebuildDev": external_exports.object({}).optional()
 };
+var EXTENSION_METHODS = [
+  "ping",
+  "task.add",
+  "task.list",
+  "task.get",
+  "task.pause",
+  "task.resume"
+];
 function isMethod(m) {
   return Object.prototype.hasOwnProperty.call(MethodParams, m);
+}
+
+// packages/shared/src/media.ts
+var AUDIO_HOSTS = ["spotify.com", "spotify.link", "spoti.fi", "soundcloud.com", "bandcamp.com"];
+var VIDEO_HOSTS = [
+  "youtube.com",
+  "youtu.be",
+  "tiktok.com",
+  "vimeo.com",
+  "twitter.com",
+  "x.com",
+  "instagram.com",
+  "twitch.tv",
+  "dailymotion.com",
+  "reddit.com",
+  "facebook.com"
+];
+function hostMatches(url, hosts) {
+  let host;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    host = u.hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+function isAudioOnlySite(url) {
+  return hostMatches(url, AUDIO_HOSTS);
+}
+function isMediaSite(url) {
+  return isAudioOnlySite(url) || hostMatches(url, VIDEO_HOSTS);
 }
 
 // packages/shared/src/node/paths.ts
@@ -8941,12 +8983,6 @@ async function findBestYoutubeUrlForSpotify(ytDlpBin, track) {
 // apps/daemon/src/engine/ytdlp.ts
 var execFileAsync2 = promisify2(execFile2);
 var log3 = logger("ytdlp");
-function isAudioOnlySite(url) {
-  return isSpotifyUrl(url) || /soundcloud\.com|bandcamp\.com/i.test(url);
-}
-function isMediaSite(url) {
-  return isAudioOnlySite(url) || /youtube\.com|youtu\.be|tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com/i.test(url);
-}
 async function tagMp3WithSpotifyMetadata(ffmpegBin, mp3Path, track) {
   const dir = path4.dirname(mp3Path);
   const tmpOut = path4.join(dir, `.downnux-tag-${crypto2.randomUUID()}.mp3`);
@@ -9595,6 +9631,10 @@ var DownloadManager = class extends EventEmitter4 {
     if (t.status === "canceled") return this.toPublic(t);
     if (t.status === "completed") throw new ManagerError("INVALID_STATE", "Download sudah selesai; gunakan hapus.");
     await this.releaseJob(t);
+    if (this.restoreBackup(t, "Perbaikan dibatalkan; file lama dipulihkan.")) {
+      this.schedule();
+      return this.toPublic(t);
+    }
     if (!keepPartial) this.deletePartial(t);
     this.setStatus(t, "canceled");
     log4.info(`Batal ${t.id} (keepPartial=${keepPartial})`);
@@ -9606,8 +9646,10 @@ var DownloadManager = class extends EventEmitter4 {
     if (!isFinal(t.status)) {
       await this.releaseJob(t);
       this.deletePartial(t);
+      if (!deleteFile) this.restoreBackup(t, "");
     }
     if (deleteFile) {
+      unlinkQuiet(this.backupPath(t));
       const p = safeJoin(t.dir, t.filename);
       if (p) unlinkQuiet(p);
       this.deletePartial(t);
@@ -9660,16 +9702,27 @@ var DownloadManager = class extends EventEmitter4 {
     }
     return { ok: true };
   }
+  /**
+   * Unduh ulang dari nol. File yang sudah selesai disisihkan dulu dan baru dihapus setelah
+   * unduhan baru berhasil, jadi repair yang gagal tidak menghilangkan file pengguna.
+   */
   async repair(id) {
     const t = this.mustGet(id);
+    const p = safeJoin(t.dir, t.filename);
+    if (t.status === "completed" && p && fs6.existsSync(p)) {
+      try {
+        fs6.renameSync(p, this.backupPath(t));
+      } catch (err) {
+        throw new ManagerError("INVALID_STATE", `File sedang dipakai atau tidak bisa dipindahkan: ${err.message}`);
+      }
+    }
     await this.releaseJob(t);
     this.deletePartial(t);
-    const p = safeJoin(t.dir, t.filename);
-    if (p) unlinkQuiet(p);
+    const torrentBase64 = this.runtime(t.id).torrentBase64;
     t.completedBytes = 0;
     t.error = null;
     t.connections = t.connections || 8;
-    this.rt.set(t.id, emptyRuntime());
+    this.rt.set(t.id, { ...emptyRuntime(), torrentBase64 });
     this.setStatus(t, "queued");
     this.store.upsert(t);
     this.emit("task", this.toPublic(t));
@@ -9774,6 +9827,40 @@ var DownloadManager = class extends EventEmitter4 {
     unlinkQuiet(p);
     unlinkQuiet(`${p}.aria2`);
   }
+  backupPath(t) {
+    return path6.join(t.dir, `.downnux-${t.id}.bak`);
+  }
+  /** Kembalikan file lama setelah repair gagal. false = tidak ada yang perlu dipulihkan. */
+  restoreBackup(t, reason) {
+    const backup = this.backupPath(t);
+    const p = safeJoin(t.dir, t.filename);
+    if (!p || !fs6.existsSync(backup)) return false;
+    this.deletePartial(t);
+    try {
+      fs6.renameSync(backup, p);
+      t.totalBytes = t.completedBytes = fs6.statSync(p).size;
+      t.error = { code: "repair", message: reason };
+    } catch (err) {
+      log4.error(`Gagal memulihkan ${backup}`, err);
+      t.error = { code: "repair", message: `${reason} File lama masih tersimpan di ${backup}` };
+      this.setStatus(t, "failed");
+      return true;
+    }
+    this.setStatus(t, "completed");
+    return true;
+  }
+  /** Unduhan ulang berhasil: hapus file lama, asalkan file barunya memang ada. */
+  finishRepair(t) {
+    const p = safeJoin(t.dir, t.filename);
+    if (p && fs6.existsSync(p)) unlinkQuiet(this.backupPath(t));
+  }
+  fail(t, error) {
+    if (!this.restoreBackup(t, `Perbaikan gagal, file lama dipulihkan: ${error.message}`)) {
+      t.error = error;
+      this.setStatus(t, "failed");
+    }
+    this.schedule();
+  }
   async tick() {
     if (this.ticking) return;
     this.ticking = true;
@@ -9860,6 +9947,7 @@ var DownloadManager = class extends EventEmitter4 {
         t.error = null;
         if (t.totalBytes > 0) t.completedBytes = t.totalBytes;
         this.restartCounts.delete(t.id);
+        this.finishRepair(t);
         this.setStatus(t, "completed");
         log4.info(`Selesai ${t.id} ${t.filename}`);
         this.notifyCompletion(t);
@@ -9883,18 +9971,14 @@ var DownloadManager = class extends EventEmitter4 {
     r.activeConnections = 0;
     log4.warn(`Error ${t.id} [${e.kind}] ${e.code}: ${e.message}`);
     if (e.kind === "fatal") {
-      t.error = { code: e.code, message: e.message };
-      this.setStatus(t, "failed");
-      this.schedule();
+      this.fail(t, { code: e.code, message: e.message });
       return;
     }
     if (e.kind === "restart") {
       const n = (this.restartCounts.get(t.id) ?? 0) + 1;
       this.restartCounts.set(t.id, n);
       if (n > RESTART_MAX) {
-        t.error = { code: e.code, message: `${e.message} (gagal memulai ulang ${RESTART_MAX}x)` };
-        this.setStatus(t, "failed");
-        this.schedule();
+        this.fail(t, { code: e.code, message: `${e.message} (gagal memulai ulang ${RESTART_MAX}x)` });
         return;
       }
       this.deletePartial(t);
@@ -9905,9 +9989,7 @@ var DownloadManager = class extends EventEmitter4 {
     }
     t.retryCount++;
     if (e.kind === "limited" && t.retryCount > LIMITED_RETRY_MAX) {
-      t.error = { code: e.code, message: e.message };
-      this.setStatus(t, "failed");
-      this.schedule();
+      this.fail(t, { code: e.code, message: e.message });
       return;
     }
     const delay = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(t.retryCount - 1, 10));
@@ -10000,9 +10082,40 @@ var import_subprotocol = __toESM(require_subprotocol(), 1);
 var import_websocket = __toESM(require_websocket(), 1);
 var import_websocket_server = __toESM(require_websocket_server(), 1);
 
+// apps/daemon/src/access.ts
+var GUI_ORIGINS = /* @__PURE__ */ new Set([
+  "tauri://localhost",
+  // Tauri di macOS/Linux
+  "http://tauri.localhost",
+  // Tauri di Windows
+  "https://tauri.localhost",
+  "http://localhost:1420",
+  // serve-gui.mjs dan `vite dev`
+  "http://127.0.0.1:1420"
+]);
+function classifyOrigin(origin) {
+  if (origin === void 0) return "full";
+  if (GUI_ORIGINS.has(origin)) return "full";
+  if (origin === `chrome-extension://${CHROME_EXTENSION_ID}`) return "extension";
+  if (/^moz-extension:\/\/[0-9a-f-]+$/i.test(origin)) return "extension";
+  return "denied";
+}
+function isLoopbackHost(host) {
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host ?? "");
+}
+function denyReason(access, method, params) {
+  if (access === "full") return null;
+  if (access === "denied" || !EXTENSION_METHODS.includes(method)) return `Method tidak diizinkan: ${method}`;
+  if (method === "task.add" && params && typeof params === "object" && "dir" in params) {
+    return "Ekstensi tidak boleh menentukan folder tujuan";
+  }
+  return null;
+}
+
 // apps/daemon/src/server.ts
 var log5 = logger("ipc");
 var MAX_LINE = 1024 * 1024;
+var MAX_HTTP_BODY = 32 * 1024 * 1024;
 var DEFAULT_HTTP_PORT = process.env.DOWNNUX_PORT ? Number(process.env.DOWNNUX_PORT) : process.env.UNDUH_HOME ? 0 : 44990;
 function detectFriendlyOsName() {
   const plat = os5.platform();
@@ -10034,19 +10147,26 @@ async function assertSocketFree(socketPath) {
   }
 }
 var IpcServer = class {
-  constructor(socketPath, handler, getHealth) {
+  constructor(socketPath, handler, getHealth, httpPort = DEFAULT_HTTP_PORT) {
     this.socketPath = socketPath;
     this.handler = handler;
     this.getHealth = getHealth;
+    this.httpPort = httpPort;
   }
   socketPath;
   handler;
   getHealth;
+  httpPort;
   server = null;
   httpServer = null;
   wss = null;
   subscribers = /* @__PURE__ */ new Set();
   wsClients = /* @__PURE__ */ new Set();
+  /** Port HTTP yang benar-benar dipakai (berguna saat httpPort = 0). */
+  boundHttpPort() {
+    const addr = this.httpServer?.address();
+    return addr && typeof addr === "object" ? addr.port : null;
+  }
   async listen() {
     if (process.platform !== "win32") {
       try {
@@ -10073,10 +10193,19 @@ var IpcServer = class {
       }
     }
     const httpServer = http.createServer((req, res) => {
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-      res.setHeader("Access-Control-Allow-Private-Network", "true");
+      const origin = req.headers.origin;
+      const access = classifyOrigin(origin);
+      res.setHeader("Vary", "Origin");
+      if (access === "denied" || !isLoopbackHost(req.headers.host)) {
+        sendError(res, 403, { code: "FORBIDDEN", message: "Origin tidak diizinkan" });
+        return;
+      }
+      if (origin) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.setHeader("Access-Control-Allow-Private-Network", "true");
+      }
       if (req.method === "OPTIONS") {
         res.writeHead(204);
         res.end();
@@ -10108,16 +10237,30 @@ var IpcServer = class {
         return;
       }
       if (req.method === "POST" && req.url === "/api/rpc") {
-        let body = "";
+        if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
+          sendError(res, 415, { code: "BAD_REQUEST", message: "Content-Type harus application/json" });
+          return;
+        }
+        const chunks = [];
+        let size = 0;
         req.on("data", (chunk) => {
-          body += chunk;
+          size += chunk.length;
+          if (size > MAX_HTTP_BODY) {
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
         });
         req.on("end", async () => {
           try {
-            const parsed = JSON.parse(body);
-            if (typeof parsed.method !== "string" || !isMethod(parsed.method)) {
-              res.writeHead(400, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: { code: "UNKNOWN_METHOD", message: "Method unknown" } }));
+            const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (typeof parsed?.method !== "string" || !isMethod(parsed.method)) {
+              sendError(res, 400, { code: "UNKNOWN_METHOD", message: "Method unknown" });
+              return;
+            }
+            const denied = denyReason(access, parsed.method, parsed.params);
+            if (denied) {
+              sendError(res, 403, { code: "FORBIDDEN", message: denied });
               return;
             }
             const schema = MethodParams[parsed.method];
@@ -10126,8 +10269,7 @@ var IpcServer = class {
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ result }));
           } catch (err) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: toRpcError(err) }));
+            sendError(res, 400, toRpcError(err));
           }
         });
         return;
@@ -10135,17 +10277,27 @@ var IpcServer = class {
       res.writeHead(404);
       res.end("Not Found");
     });
-    const wss = new import_websocket_server.default({ server: httpServer });
+    const wss = new import_websocket_server.default({
+      server: httpServer,
+      maxPayload: MAX_HTTP_BODY,
+      verifyClient: ({ req }) => classifyOrigin(req.headers.origin) !== "denied" && isLoopbackHost(req.headers.host)
+    });
     wss.on("error", (e) => {
       log5.warn("WebSocketServer error:", e.message);
     });
-    wss.on("connection", (ws) => {
+    wss.on("connection", (ws, upgradeReq) => {
+      const access = classifyOrigin(upgradeReq.headers.origin);
       this.wsClients.add(ws);
       ws.on("close", () => this.wsClients.delete(ws));
       ws.on("message", async (data) => {
         try {
           const req = JSON.parse(data.toString());
           if (typeof req.method === "string" && isMethod(req.method)) {
+            const denied = denyReason(access, req.method, req.params);
+            if (denied) {
+              ws.send(JSON.stringify({ id: req.id, error: { code: "FORBIDDEN", message: denied } }));
+              return;
+            }
             const params = MethodParams[req.method].parse(req.params ?? {});
             const result = await this.handler(req.method, params);
             ws.send(JSON.stringify({ id: req.id, result }));
@@ -10156,12 +10308,12 @@ var IpcServer = class {
       });
     });
     await new Promise((resolve) => {
-      httpServer.listen(DEFAULT_HTTP_PORT, "127.0.0.1", () => {
-        log5.info(`Mendengarkan Localhost HTTP/WS di 127.0.0.1:${DEFAULT_HTTP_PORT}`);
+      httpServer.listen(this.httpPort, "127.0.0.1", () => {
+        log5.info(`Mendengarkan Localhost HTTP/WS di 127.0.0.1:${this.httpPort}`);
         resolve();
       });
       httpServer.on("error", (e) => {
-        log5.warn(`Gagal membuka HTTP/WS di port ${DEFAULT_HTTP_PORT}: ${e.message}`);
+        log5.warn(`Gagal membuka HTTP/WS di port ${this.httpPort}: ${e.message}`);
         resolve();
       });
     });
@@ -10244,6 +10396,10 @@ var IpcServer = class {
     sock.write(JSON.stringify(error ? { id, error } : { id, result }) + "\n");
   }
 };
+function sendError(res, status, error) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error }));
+}
 function toRpcError(err) {
   if (err instanceof ZodError) {
     return { code: "BAD_REQUEST", message: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
@@ -10345,16 +10501,39 @@ var SchedulerStore = class {
     fs9.renameSync(tmp, this.file);
   }
 };
+function isInWindow(cfg, now) {
+  const minutes = (hhmm) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const current = now.getHours() * 60 + now.getMinutes();
+  const today = cfg.daysOfWeek.includes(now.getDay());
+  const start = minutes(cfg.startTime);
+  if (!cfg.stopTime) return today && current >= start;
+  const stop = minutes(cfg.stopTime);
+  if (start <= stop) return today && current >= start && current < stop;
+  const yesterday = cfg.daysOfWeek.includes((now.getDay() + 6) % 7);
+  return today && current >= start || yesterday && current < stop;
+}
+var RUNNING = /* @__PURE__ */ new Set(["queued", "downloading", "retrying", "merging"]);
 var SchedulerEngine = class {
-  constructor(store, manager) {
+  constructor(store, manager, runFinishAction) {
     this.store = store;
     this.manager = manager;
+    this.runFinishAction = runFinishAction;
     this.start();
   }
   store;
   manager;
+  runFinishAction;
   timer = null;
-  hasTriggeredFinish = false;
+  inWindow = false;
+  /** Ada unduhan yang berjalan pada jadwal ini. Tanpa ini aksi pasca-selesai tidak boleh jalan. */
+  sawWork = false;
+  /** Dijalankan oleh scheduler, jadi dijeda lagi saat jam jadwal berakhir. */
+  started = /* @__PURE__ */ new Set();
+  /** Dijeda pengguna selama jadwal berjalan, jadi tidak dilanjutkan sampai jadwal berikutnya. */
+  held = /* @__PURE__ */ new Set();
   start() {
     if (this.timer) clearInterval(this.timer);
     this.timer = setInterval(() => void this.tick(), 15e3);
@@ -10364,63 +10543,70 @@ var SchedulerEngine = class {
     this.timer = null;
   }
   async runNow() {
+    this.held.clear();
     await this.processQueue();
     return { ok: true };
   }
-  async tick() {
+  onUserPause(ids) {
+    for (const id of ids) {
+      this.started.delete(id);
+      if (this.inWindow) this.held.add(id);
+    }
+  }
+  onUserResume(ids) {
+    for (const id of ids) {
+      this.held.delete(id);
+      this.started.delete(id);
+    }
+  }
+  async tick(now = /* @__PURE__ */ new Date()) {
     const cfg = this.store.get();
-    if (!cfg.enabled) {
-      this.hasTriggeredFinish = false;
+    if (cfg.enabled && isInWindow(cfg, now)) {
+      this.inWindow = true;
+      await this.processQueue();
       return;
     }
-    const now = /* @__PURE__ */ new Date();
-    const day = now.getDay();
-    if (!cfg.daysOfWeek.includes(day)) return;
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    const [startH, startM] = cfg.startTime.split(":").map(Number);
-    const startMinutes = (startH || 0) * 60 + (startM || 0);
-    let isInWindow = false;
-    if (cfg.stopTime) {
-      const [stopH, stopM] = cfg.stopTime.split(":").map(Number);
-      const stopMinutes = (stopH || 0) * 60 + (stopM || 0);
-      if (startMinutes <= stopMinutes) {
-        isInWindow = currentMinutes >= startMinutes && currentMinutes < stopMinutes;
-      } else {
-        isInWindow = currentMinutes >= startMinutes || currentMinutes < stopMinutes;
+    const toPause = cfg.enabled && this.inWindow ? [...this.started] : [];
+    this.inWindow = false;
+    this.sawWork = false;
+    this.started.clear();
+    this.held.clear();
+    if (toPause.length > 0) await this.pauseRunning(toPause);
+  }
+  async pauseRunning(ids) {
+    const running = new Set(this.manager.list().filter((t) => RUNNING.has(t.status)).map((t) => t.id));
+    for (const id of ids) {
+      if (!running.has(id)) continue;
+      try {
+        await this.manager.pause(id);
+        log7.info(`Jam jadwal berakhir, menjeda ${id}`);
+      } catch (err) {
+        log7.warn(`Scheduler gagal menjeda ${id}:`, err);
       }
-    } else {
-      isInWindow = currentMinutes >= startMinutes;
-    }
-    if (isInWindow) {
-      await this.processQueue();
-    } else {
-      this.hasTriggeredFinish = false;
     }
   }
   async processQueue() {
     const cfg = this.store.get();
     const tasks = this.manager.list();
-    const downloading = tasks.filter((t) => t.status === "downloading" || t.status === "retrying");
-    const pending = tasks.filter((t) => t.status === "queued" || t.status === "paused");
-    const slotsAvailable = Math.max(0, cfg.maxSimultaneous - downloading.length);
-    if (slotsAvailable > 0 && pending.length > 0) {
-      this.hasTriggeredFinish = false;
-      for (let i = 0; i < Math.min(slotsAvailable, pending.length); i++) {
-        const task = pending[i];
-        if (!task) continue;
+    const running = tasks.filter((t) => RUNNING.has(t.status)).length;
+    const waiting = tasks.filter((t) => t.status === "paused" && !this.held.has(t.id));
+    if (running > 0 || waiting.length > 0) {
+      this.sawWork = true;
+      for (const task of waiting.slice(0, Math.max(0, cfg.maxSimultaneous - running))) {
         log7.info(`Scheduler mengaktifkan unduhan: ${task.filename || task.url}`);
         try {
           this.manager.resume(task.id);
+          this.started.add(task.id);
         } catch (err) {
           log7.warn(`Scheduler gagal melanjutkan ${task.id}:`, err);
         }
       }
+      return;
     }
-    if (downloading.length === 0 && pending.length === 0 && tasks.length > 0) {
-      if (!this.hasTriggeredFinish) {
-        this.hasTriggeredFinish = true;
-        await this.handleOnFinish(cfg.onFinishAction);
-      }
+    if (this.sawWork) {
+      this.sawWork = false;
+      if (this.runFinishAction) this.runFinishAction(cfg.onFinishAction);
+      else await this.handleOnFinish(cfg.onFinishAction);
     }
   }
   async handleOnFinish(action) {
@@ -10927,15 +11113,27 @@ async function main() {
     "task.add": (p) => manager.add(p),
     "task.list": () => manager.list(),
     "task.get": (p) => manager.get(p.id),
-    "task.pause": (p) => manager.pause(p.id),
-    "task.resume": (p) => manager.resume(p.id),
+    "task.pause": (p) => {
+      schedulerEngine.onUserPause([p.id]);
+      return manager.pause(p.id);
+    },
+    "task.resume": (p) => {
+      schedulerEngine.onUserResume([p.id]);
+      return manager.resume(p.id);
+    },
     "task.cancel": (p) => manager.cancel(p.id, p.keepPartial),
     "task.remove": async (p) => {
       await manager.remove(p.id, p.deleteFile);
       return { ok: true };
     },
-    "task.pauseAll": async () => ({ count: await manager.pauseAll() }),
-    "task.resumeAll": () => ({ count: manager.resumeAll() }),
+    "task.pauseAll": async () => {
+      schedulerEngine.onUserPause(manager.list().map((t) => t.id));
+      return { count: await manager.pauseAll() };
+    },
+    "task.resumeAll": () => {
+      schedulerEngine.onUserResume(manager.list().map((t) => t.id));
+      return { count: manager.resumeAll() };
+    },
     "task.openFolder": (p) => manager.openFolder(p.id),
     "task.openFile": (p) => manager.openFile(p.id),
     "task.repair": (p) => manager.repair(p.id),

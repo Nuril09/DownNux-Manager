@@ -257,6 +257,10 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     if (t.status === "canceled") return this.toPublic(t);
     if (t.status === "completed") throw new ManagerError("INVALID_STATE", "Download sudah selesai; gunakan hapus.");
     await this.releaseJob(t);
+    if (this.restoreBackup(t, "Perbaikan dibatalkan; file lama dipulihkan.")) {
+      this.schedule();
+      return this.toPublic(t);
+    }
     if (!keepPartial) this.deletePartial(t);
     this.setStatus(t, "canceled");
     log.info(`Batal ${t.id} (keepPartial=${keepPartial})`);
@@ -269,8 +273,10 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     if (!isFinal(t.status)) {
       await this.releaseJob(t);
       this.deletePartial(t);
+      if (!deleteFile) this.restoreBackup(t, "");
     }
     if (deleteFile) {
+      unlinkQuiet(this.backupPath(t));
       const p = safeJoin(t.dir, t.filename);
       if (p) unlinkQuiet(p);
       this.deletePartial(t);
@@ -329,16 +335,27 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     return { ok: true };
   }
 
+  /**
+   * Unduh ulang dari nol. File yang sudah selesai disisihkan dulu dan baru dihapus setelah
+   * unduhan baru berhasil, jadi repair yang gagal tidak menghilangkan file pengguna.
+   */
   async repair(id: string): Promise<Task> {
     const t = this.mustGet(id);
+    const p = safeJoin(t.dir, t.filename);
+    if (t.status === "completed" && p && fs.existsSync(p)) {
+      try {
+        fs.renameSync(p, this.backupPath(t));
+      } catch (err) {
+        throw new ManagerError("INVALID_STATE", `File sedang dipakai atau tidak bisa dipindahkan: ${(err as Error).message}`);
+      }
+    }
     await this.releaseJob(t);
     this.deletePartial(t);
-    const p = safeJoin(t.dir, t.filename);
-    if (p) unlinkQuiet(p);
+    const torrentBase64 = this.runtime(t.id).torrentBase64;
     t.completedBytes = 0;
     t.error = null;
     t.connections = t.connections || 8;
-    this.rt.set(t.id, emptyRuntime());
+    this.rt.set(t.id, { ...emptyRuntime(), torrentBase64 });
     this.setStatus(t, "queued");
     this.store.upsert(t);
     this.emit("task", this.toPublic(t));
@@ -456,6 +473,44 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     unlinkQuiet(`${p}.aria2`);
   }
 
+  private backupPath(t: StoredTask): string {
+    return path.join(t.dir, `.downnux-${t.id}.bak`);
+  }
+
+  /** Kembalikan file lama setelah repair gagal. false = tidak ada yang perlu dipulihkan. */
+  private restoreBackup(t: StoredTask, reason: string): boolean {
+    const backup = this.backupPath(t);
+    const p = safeJoin(t.dir, t.filename);
+    if (!p || !fs.existsSync(backup)) return false;
+    this.deletePartial(t);
+    try {
+      fs.renameSync(backup, p);
+      t.totalBytes = t.completedBytes = fs.statSync(p).size;
+      t.error = { code: "repair", message: reason };
+    } catch (err) {
+      log.error(`Gagal memulihkan ${backup}`, err);
+      t.error = { code: "repair", message: `${reason} File lama masih tersimpan di ${backup}` };
+      this.setStatus(t, "failed");
+      return true;
+    }
+    this.setStatus(t, "completed");
+    return true;
+  }
+
+  /** Unduhan ulang berhasil: hapus file lama, asalkan file barunya memang ada. */
+  private finishRepair(t: StoredTask): void {
+    const p = safeJoin(t.dir, t.filename);
+    if (p && fs.existsSync(p)) unlinkQuiet(this.backupPath(t));
+  }
+
+  private fail(t: StoredTask, error: { code: string; message: string }): void {
+    if (!this.restoreBackup(t, `Perbaikan gagal, file lama dipulihkan: ${error.message}`)) {
+      t.error = error;
+      this.setStatus(t, "failed");
+    }
+    this.schedule();
+  }
+
   private async tick(): Promise<void> {
     if (this.ticking) return;
     this.ticking = true;
@@ -553,6 +608,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
         t.error = null;
         if (t.totalBytes > 0) t.completedBytes = t.totalBytes;
         this.restartCounts.delete(t.id);
+        this.finishRepair(t);
         this.setStatus(t, "completed");
         log.info(`Selesai ${t.id} ${t.filename}`);
         this.notifyCompletion(t);
@@ -579,18 +635,14 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     log.warn(`Error ${t.id} [${e.kind}] ${e.code}: ${e.message}`);
 
     if (e.kind === "fatal") {
-      t.error = { code: e.code, message: e.message };
-      this.setStatus(t, "failed");
-      this.schedule();
+      this.fail(t, { code: e.code, message: e.message });
       return;
     }
     if (e.kind === "restart") {
       const n = (this.restartCounts.get(t.id) ?? 0) + 1;
       this.restartCounts.set(t.id, n);
       if (n > RESTART_MAX) {
-        t.error = { code: e.code, message: `${e.message} (gagal memulai ulang ${RESTART_MAX}x)` };
-        this.setStatus(t, "failed");
-        this.schedule();
+        this.fail(t, { code: e.code, message: `${e.message} (gagal memulai ulang ${RESTART_MAX}x)` });
         return;
       }
       // Server tidak mendukung resume: mulai dari nol.
@@ -603,9 +655,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
 
     t.retryCount++;
     if (e.kind === "limited" && t.retryCount > LIMITED_RETRY_MAX) {
-      t.error = { code: e.code, message: e.message };
-      this.setStatus(t, "failed");
-      this.schedule();
+      this.fail(t, { code: e.code, message: e.message });
       return;
     }
     const delay = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(t.retryCount - 1, 10));

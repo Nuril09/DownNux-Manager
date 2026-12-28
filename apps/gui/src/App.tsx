@@ -37,6 +37,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { translations, type Lang } from "./i18n";
+import { isAudioOnlySite, isMediaSite } from "@downnux/shared/media";
 import { SettingsView, type SettingsData } from "./components/SettingsView";
 import { SchedulerView, type ScheduleConfigData } from "./components/SchedulerView";
 import { DownloadDetailModal } from "./components/DownloadDetailModal";
@@ -465,18 +466,23 @@ export function App() {
     return null;
   };
 
-  const handleSaveSettings = async (next: SettingsData) => {
+  /** Mengembalikan pesan error, atau null jika tersimpan. */
+  const handleSaveSettings = async (next: SettingsData): Promise<string | null> => {
     try {
-      await fetch("http://127.0.0.1:44990/api/rpc", {
+      const res = await fetch("http://127.0.0.1:44990/api/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ method: "settings.update", params: next }),
       });
+      const json = await res.json();
+      if (json.error) return json.error.message || "Unknown error";
       setSettingsData(next);
       if (next.language) setLang(next.language);
       if (next.defaultConnections) setNewConnections(next.defaultConnections);
+      return null;
     } catch (err) {
       console.error("Failed to save settings:", err);
+      return (err as Error).message;
     }
   };
 
@@ -513,23 +519,23 @@ export function App() {
   };
 
   const isAudioOnlyUrl =
-    /(?:spotify\.com|spotify\.link|spoti\.fi|soundcloud\.com|bandcamp\.com)/i.test(newUrl) ||
+    isAudioOnlySite(newUrl) ||
     Boolean(probeResult?.audioOnly);
 
   const isMediaUrl =
     isAudioOnlyUrl ||
-    /youtube\.com|youtu\.be|tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com/i.test(newUrl);
+    isMediaSite(newUrl);
 
   const handleUrlChange = (val: string) => {
     setNewUrl(val);
     setAddError(null);
     try {
       const u = new URL(val);
-      if (/(?:spotify\.com|spotify\.link|spoti\.fi|soundcloud\.com|bandcamp\.com)/i.test(u.hostname)) {
+      if (isAudioOnlySite(val)) {
         setDownloadFormat("mp3");
         setNewFilename("");
         setSaveDir("");
-      } else if (/youtube\.com|youtu\.be|tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com/i.test(u.hostname)) {
+      } else if (isMediaSite(val)) {
         if (!newFilename || newFilename === "video.mp4" || newFilename === "audio.mp3") {
           setNewFilename("");
         }

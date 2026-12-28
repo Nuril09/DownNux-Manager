@@ -172,7 +172,7 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
             >
               <div className="flex items-center space-x-2 text-xs text-[#4b5563] dark:text-[#c4cbde]">
                 <Cpu className="w-4 h-4 text-[#2dd4bf] flex-shrink-0" />
-                <span className="font-medium">32 Channels</span>
+                <span className="font-medium">16 Channels</span>
               </div>
               <div className="flex items-center space-x-2 text-xs text-[#4b5563] dark:text-[#c4cbde]">
                 <HardDrive className="w-4 h-4 text-[#22c55e] flex-shrink-0" />

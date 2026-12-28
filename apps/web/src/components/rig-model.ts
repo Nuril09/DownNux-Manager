@@ -1,4 +1,4 @@
-export type ConnectionCount = 1 | 8 | 16 | 32;
+export type ConnectionCount = 1 | 8 | 16;
 export type RigState = "idle" | "downloading" | "interrupted" | "recovering" | "completed";
 
 export interface RigModel {
@@ -39,8 +39,6 @@ export function calculateSpeed(conns: ConnectionCount, state: RigState): number 
       return 14.6;
     case 16:
       return 26.8;
-    case 32:
-      return 48.2;
   }
 }
 

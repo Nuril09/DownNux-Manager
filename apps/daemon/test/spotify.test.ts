@@ -6,7 +6,7 @@ import {
   parseSpotifyPath,
   pickBestYoutubeCandidate,
 } from "../src/engine/spotify.ts";
-import { isAudioOnlySite, isMediaSite } from "../src/engine/ytdlp.ts";
+import { isAudioOnlySite, isMediaSite } from "@downnux/shared";
 
 describe("spotify helpers", () => {
   it("recognizes standard, localized, embed, and short Spotify URLs", () => {

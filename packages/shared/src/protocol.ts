@@ -42,6 +42,15 @@ export const MethodParams = {
 } as const;
 
 export type Method = keyof typeof MethodParams;
+/** Satu-satunya method yang boleh dipanggil ekstensi browser. */
+export const EXTENSION_METHODS: readonly Method[] = [
+  "ping",
+  "task.add",
+  "task.list",
+  "task.get",
+  "task.pause",
+  "task.resume",
+];
 export type ParamsOf<M extends Method> = z.input<(typeof MethodParams)[M]>;
 
 export interface DaemonInfo {
@@ -133,6 +142,7 @@ export interface RpcErrorBody {
 
 export type RpcErrorCode =
   | "BAD_REQUEST"
+  | "FORBIDDEN"
   | "UNKNOWN_METHOD"
   | "NOT_FOUND"
   | "INVALID_STATE"

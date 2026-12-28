@@ -12,21 +12,11 @@ import {
   findBestYoutubeUrlForSpotify,
   type SpotifyTrackMetadata,
 } from "./spotify.ts";
+import { isAudioOnlySite } from "@downnux/shared";
 import { logger } from "../log.ts";
 
 const execFileAsync = promisify(execFile);
 const log = logger("ytdlp");
-
-export function isAudioOnlySite(url: string): boolean {
-  return isSpotifyUrl(url) || /soundcloud\.com|bandcamp\.com/i.test(url);
-}
-
-export function isMediaSite(url: string): boolean {
-  return (
-    isAudioOnlySite(url) ||
-    /youtube\.com|youtu\.be|tiktok\.com|vimeo\.com|twitter\.com|x\.com|instagram\.com|twitch\.tv|dailymotion\.com|reddit\.com|facebook\.com/i.test(url)
-  );
-}
 
 async function tagMp3WithSpotifyMetadata(
   ffmpegBin: string,

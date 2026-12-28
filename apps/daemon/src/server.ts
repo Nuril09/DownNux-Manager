@@ -13,11 +13,14 @@ import {
   type RpcErrorBody,
   type RpcRequest,
 } from "@downnux/shared";
+import { classifyOrigin, denyReason, isLoopbackHost } from "./access.ts";
 import { logger } from "./log.ts";
 import { ManagerError } from "./manager.ts";
 
 const log = logger("ipc");
 const MAX_LINE = 1024 * 1024;
+/** Cukup untuk file .torrent besar dalam base64. */
+const MAX_HTTP_BODY = 32 * 1024 * 1024;
 const DEFAULT_HTTP_PORT = process.env.DOWNNUX_PORT
   ? Number(process.env.DOWNNUX_PORT)
   : process.env.UNDUH_HOME
@@ -77,7 +80,14 @@ export class IpcServer {
     private readonly socketPath: string,
     private readonly handler: Handler,
     private readonly getHealth?: () => HealthSnapshot,
+    private readonly httpPort: number = DEFAULT_HTTP_PORT,
   ) {}
+
+  /** Port HTTP yang benar-benar dipakai (berguna saat httpPort = 0). */
+  boundHttpPort(): number | null {
+    const addr = this.httpServer?.address();
+    return addr && typeof addr === "object" ? addr.port : null;
+  }
 
   async listen(): Promise<void> {
     // 1. Unix domain socket (hanya di sistem non-Windows / POSIX)
@@ -108,10 +118,19 @@ export class IpcServer {
 
     // 2. HTTP + WebSocket Server di 127.0.0.1 untuk web GUI & OS info
     const httpServer = http.createServer((req, res) => {
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-      res.setHeader("Access-Control-Allow-Private-Network", "true");
+      const origin = req.headers.origin;
+      const access = classifyOrigin(origin);
+      res.setHeader("Vary", "Origin");
+      if (access === "denied" || !isLoopbackHost(req.headers.host)) {
+        sendError(res, 403, { code: "FORBIDDEN", message: "Origin tidak diizinkan" });
+        return;
+      }
+      if (origin) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.setHeader("Access-Control-Allow-Private-Network", "true");
+      }
 
       if (req.method === "OPTIONS") {
         res.writeHead(204);
@@ -148,16 +167,30 @@ export class IpcServer {
       }
 
       if (req.method === "POST" && req.url === "/api/rpc") {
-        let body = "";
-        req.on("data", (chunk) => {
-          body += chunk;
+        if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
+          sendError(res, 415, { code: "BAD_REQUEST", message: "Content-Type harus application/json" });
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        req.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > MAX_HTTP_BODY) {
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
         });
         req.on("end", async () => {
           try {
-            const parsed = JSON.parse(body);
-            if (typeof parsed.method !== "string" || !isMethod(parsed.method)) {
-              res.writeHead(400, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: { code: "UNKNOWN_METHOD", message: "Method unknown" } }));
+            const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (typeof parsed?.method !== "string" || !isMethod(parsed.method)) {
+              sendError(res, 400, { code: "UNKNOWN_METHOD", message: "Method unknown" });
+              return;
+            }
+            const denied = denyReason(access, parsed.method, parsed.params);
+            if (denied) {
+              sendError(res, 403, { code: "FORBIDDEN", message: denied });
               return;
             }
             const schema = (MethodParams as Record<string, any>)[parsed.method];
@@ -166,8 +199,7 @@ export class IpcServer {
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ result }));
           } catch (err) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: toRpcError(err) }));
+            sendError(res, 400, toRpcError(err));
           }
         });
         return;
@@ -177,17 +209,28 @@ export class IpcServer {
       res.end("Not Found");
     });
 
-    const wss = new WebSocketServer({ server: httpServer });
+    const wss = new WebSocketServer({
+      server: httpServer,
+      maxPayload: MAX_HTTP_BODY,
+      verifyClient: ({ req }: { req: http.IncomingMessage }) =>
+        classifyOrigin(req.headers.origin) !== "denied" && isLoopbackHost(req.headers.host),
+    });
     wss.on("error", (e) => {
       log.warn("WebSocketServer error:", (e as Error).message);
     });
-    wss.on("connection", (ws) => {
+    wss.on("connection", (ws, upgradeReq) => {
+      const access = classifyOrigin(upgradeReq.headers.origin);
       this.wsClients.add(ws);
       ws.on("close", () => this.wsClients.delete(ws));
       ws.on("message", async (data) => {
         try {
           const req: RpcRequest = JSON.parse(data.toString());
           if (typeof req.method === "string" && isMethod(req.method)) {
+            const denied = denyReason(access, req.method, req.params);
+            if (denied) {
+              ws.send(JSON.stringify({ id: req.id, error: { code: "FORBIDDEN", message: denied } }));
+              return;
+            }
             const params = MethodParams[req.method].parse(req.params ?? {});
             const result = await this.handler(req.method, params);
             ws.send(JSON.stringify({ id: req.id, result }));
@@ -199,12 +242,12 @@ export class IpcServer {
     });
 
     await new Promise<void>((resolve) => {
-      httpServer.listen(DEFAULT_HTTP_PORT, "127.0.0.1", () => {
-        log.info(`Mendengarkan Localhost HTTP/WS di 127.0.0.1:${DEFAULT_HTTP_PORT}`);
+      httpServer.listen(this.httpPort, "127.0.0.1", () => {
+        log.info(`Mendengarkan Localhost HTTP/WS di 127.0.0.1:${this.httpPort}`);
         resolve();
       });
       httpServer.on("error", (e) => {
-        log.warn(`Gagal membuka HTTP/WS di port ${DEFAULT_HTTP_PORT}: ${(e as Error).message}`);
+        log.warn(`Gagal membuka HTTP/WS di port ${this.httpPort}: ${(e as Error).message}`);
         resolve();
       });
     });
@@ -291,6 +334,11 @@ export class IpcServer {
     if (sock.destroyed) return;
     sock.write(JSON.stringify(error ? { id, error } : { id, result }) + "\n");
   }
+}
+
+function sendError(res: http.ServerResponse, status: number, error: RpcErrorBody): void {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error }));
 }
 
 function toRpcError(err: unknown): RpcErrorBody {

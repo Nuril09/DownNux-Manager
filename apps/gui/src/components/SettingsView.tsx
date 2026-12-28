@@ -49,7 +49,7 @@ export interface SettingsData {
 interface SettingsViewProps {
   lang: Lang;
   settings: SettingsData;
-  onSave: (next: SettingsData) => void;
+  onSave: (next: SettingsData) => Promise<string | null>;
   onPreview?: (preview: Partial<SettingsData>) => void;
   onBrowseFolder: (targetField: string, currentPath?: string) => Promise<string | null>;
   onClose?: () => void;
@@ -69,6 +69,7 @@ export function SettingsView({
   >("appearance");
   const [formData, setFormData] = useState<SettingsData>({ ...initialSettings });
   const [savedToast, setSavedToast] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Speed in MB/s for user friendly input
   const speedInMB = formData.speedLimitBytesPerSec > 0
@@ -115,8 +116,10 @@ export function SettingsView({
     }
   };
 
-  const handleSave = () => {
-    onSave(formData);
+  const handleSave = async () => {
+    const error = await onSave(formData);
+    setSaveError(error);
+    if (error) return;
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 2400);
   };
@@ -136,6 +139,12 @@ export function SettingsView({
         </div>
 
         <div className="flex items-center space-x-3">
+          {saveError && (
+            <span role="alert" className="text-[11px] font-medium text-[#c34a4a] dark:text-[#ff8a8a]">
+              {lang === "en" ? "Not saved: " : "Gagal menyimpan: "}
+              {saveError}
+            </span>
+          )}
           {savedToast && (
             <span className="text-[11px] font-medium text-[#218163] dark:text-[#38d49a] flex items-center gap-1 animate-fadeIn">
               <Check className="w-3.5 h-3.5" />
@@ -535,7 +544,7 @@ export function SettingsView({
                       : "Jumlah segmen koneksi HTTP simultan per file (Rekomendasi: 8 koneksi)."}
                   </p>
                   <div className="flex items-center space-x-2">
-                    {[1, 4, 8, 16, 32].map((n) => (
+                    {[1, 4, 8, 16].map((n) => (
                       <button
                         key={n}
                         type="button"

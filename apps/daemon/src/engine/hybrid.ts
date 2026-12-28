@@ -1,7 +1,8 @@
 import { EventEmitter } from "node:events";
 import type { DownloadEngine, EngineEvents, JobSpec, JobStatus } from "./types.ts";
 import { Aria2Engine } from "./aria2.ts";
-import { YtDlpEngine, isMediaSite } from "./ytdlp.ts";
+import { isMediaSite } from "@downnux/shared";
+import { YtDlpEngine } from "./ytdlp.ts";
 
 export class HybridEngine extends EventEmitter<EngineEvents> implements DownloadEngine {
   readonly name = "hybrid(aria2+yt-dlp)";

@@ -60,7 +60,7 @@
 
 ## Overview
 
-DownNux Manager brings the battle-tested multi-threaded acceleration workflow of Internet Download Manager (IDM) into a modern, cross-platform ecosystem. Instead of relying on a single HTTP stream, DownNux splits downloads into up to **32 parallel Range connections**, monitors chunk transfers in real time, and persists byte offsets in SQLite WAL storage so interrupted downloads resume instantly without losing data.
+DownNux Manager brings the battle-tested multi-threaded acceleration workflow of Internet Download Manager (IDM) into a modern, cross-platform ecosystem. Instead of relying on a single HTTP stream, DownNux splits downloads into up to **16 parallel Range connections**, monitors chunk transfers in real time, and persists byte offsets in SQLite WAL storage so interrupted downloads resume instantly without losing data.
 
 Official Website: [**downnux-manager.vercel.app**](https://downnux-manager.vercel.app/)  
 Engineered and maintained by [**HoodTech**](https://hoodtech.my.id/).
@@ -88,7 +88,7 @@ Engineered and maintained by [**HoodTech**](https://hoodtech.my.id/).
 
 ### Core Capabilities
 
-* **Multi-Connection Acceleration Engine**: Dynamic file splitting across 1 to 32 parallel connections via a hybrid `aria2` + `yt-dlp` core.
+* **Multi-Connection Acceleration Engine**: Dynamic file splitting across 1 to 16 parallel connections via a hybrid `aria2` + `yt-dlp` core.
 * **Independent Background Daemon**: Active downloads run inside a background system service. Closing the GUI window will **not** cancel active downloads.
 * **Standalone Floating Inspector**: Each active download can be monitored in its own compact floating window with real-time transfer sparklines and segment blocks.
 * **BitTorrent & Magnet Support**: Built-in support for `.torrent` file imports and Magnet URLs with automatic DHT peer discovery and high-speed public tracker integration.
@@ -103,7 +103,7 @@ Engineered and maintained by [**HoodTech**](https://hoodtech.my.id/).
 
 | Feature | Default Browser | Traditional Tools | DownNux Manager |
 | :--- | :---: | :---: | :---: |
-| **Multi-Threaded HTTP Chunking** | Single stream | 4 - 8 connections | **Up to 32 parallel connections** |
+| **Multi-Threaded HTTP Chunking** | Single stream | 4 - 8 connections | **Up to 16 parallel connections** |
 | **Crash / Reboot Recovery** | Fails / restarts | Basic | **SQLite WAL Atomic Recovery** |
 | **Video Sniffer & Muxer** | No | Separate CLI | **Integrated extension + FFmpeg** |
 | **Standalone Progress Window** | No | Window only | **Detached floating inspector** |
@@ -194,7 +194,7 @@ The browser extension allows DownNux to intercept file downloads automatically a
 * **3-Dots Action Menu**: Click the three dots (`⋮`) on any row to:
   * **Open File**: Launch the completed file directly with your default desktop app.
   * **Open Folder**: Open the destination directory in your file manager.
-  * **Repair Download**: Re-verify checksums and re-download broken or corrupted segments.
+  * **Repair Download**: Download the file again from scratch. The existing file is kept until the new copy finishes.
   * **Delete**: Remove the task from the list and delete the downloaded file from disk.
 * **Paused Library**: View all paused tasks under the `Paused` sidebar tab and resume them in batch.
 

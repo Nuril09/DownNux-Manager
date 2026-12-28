@@ -3,8 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { type MediaSizeEstimates, type UrlProbeResult } from "@downnux/shared";
-import { isAudioOnlySite, isMediaSite } from "./engine/ytdlp.ts";
+import { isAudioOnlySite, isMediaSite, type MediaSizeEstimates, type UrlProbeResult } from "@downnux/shared";
 import { formatDuration, isSpotifyUrl, resolveSpotifyUrl } from "./engine/spotify.ts";
 import { logger } from "./log.ts";
 

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { ScheduleConfig, type ScheduleConfigPatch } from "@downnux/shared";
+import { ScheduleConfig, type ScheduleConfigPatch, type TaskStatus } from "@downnux/shared";
 import { logger } from "./log.ts";
 import type { DownloadManager } from "./manager.ts";
 
@@ -44,13 +44,39 @@ export class SchedulerStore {
   }
 }
 
+/** Apakah `now` berada di dalam jam jadwal. Rentang boleh melewati tengah malam. */
+export function isInWindow(cfg: ScheduleConfig, now: Date): boolean {
+  const minutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const current = now.getHours() * 60 + now.getMinutes();
+  const today = cfg.daysOfWeek.includes(now.getDay());
+  const start = minutes(cfg.startTime);
+  if (!cfg.stopTime) return today && current >= start;
+  const stop = minutes(cfg.stopTime);
+  if (start <= stop) return today && current >= start && current < stop;
+  // Lewat tengah malam, mis. 23:00-06:00: bagian dini hari milik jadwal hari sebelumnya.
+  const yesterday = cfg.daysOfWeek.includes((now.getDay() + 6) % 7);
+  return (today && current >= start) || (yesterday && current < stop);
+}
+
+const RUNNING = new Set<TaskStatus>(["queued", "downloading", "retrying", "merging"]);
+
 export class SchedulerEngine {
   private timer: NodeJS.Timeout | null = null;
-  private hasTriggeredFinish: boolean = false;
+  private inWindow = false;
+  /** Ada unduhan yang berjalan pada jadwal ini. Tanpa ini aksi pasca-selesai tidak boleh jalan. */
+  private sawWork = false;
+  /** Dijalankan oleh scheduler, jadi dijeda lagi saat jam jadwal berakhir. */
+  private started = new Set<string>();
+  /** Dijeda pengguna selama jadwal berjalan, jadi tidak dilanjutkan sampai jadwal berikutnya. */
+  private held = new Set<string>();
 
   constructor(
-    private readonly store: SchedulerStore,
-    private readonly manager: DownloadManager,
+    private readonly store: Pick<SchedulerStore, "get">,
+    private readonly manager: Pick<DownloadManager, "list" | "pause" | "resume">,
+    private readonly runFinishAction?: (action: ScheduleConfig["onFinishAction"]) => void,
   ) {
     this.start();
   }
@@ -66,73 +92,77 @@ export class SchedulerEngine {
   }
 
   async runNow(): Promise<{ ok: boolean }> {
+    this.held.clear();
     await this.processQueue();
     return { ok: true };
   }
 
-  private async tick(): Promise<void> {
+  onUserPause(ids: string[]): void {
+    for (const id of ids) {
+      this.started.delete(id);
+      if (this.inWindow) this.held.add(id);
+    }
+  }
+
+  onUserResume(ids: string[]): void {
+    for (const id of ids) {
+      this.held.delete(id);
+      this.started.delete(id);
+    }
+  }
+
+  async tick(now = new Date()): Promise<void> {
     const cfg = this.store.get();
-    if (!cfg.enabled) {
-      this.hasTriggeredFinish = false;
+    if (cfg.enabled && isInWindow(cfg, now)) {
+      this.inWindow = true;
+      await this.processQueue();
       return;
     }
+    const toPause = cfg.enabled && this.inWindow ? [...this.started] : [];
+    this.inWindow = false;
+    this.sawWork = false;
+    this.started.clear();
+    this.held.clear();
+    if (toPause.length > 0) await this.pauseRunning(toPause);
+  }
 
-    const now = new Date();
-    const day = now.getDay();
-    if (!cfg.daysOfWeek.includes(day)) return;
-
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    const [startH, startM] = cfg.startTime.split(":").map(Number);
-    const startMinutes = (startH || 0) * 60 + (startM || 0);
-
-    let isInWindow = false;
-    if (cfg.stopTime) {
-      const [stopH, stopM] = cfg.stopTime.split(":").map(Number);
-      const stopMinutes = (stopH || 0) * 60 + (stopM || 0);
-      if (startMinutes <= stopMinutes) {
-        isInWindow = currentMinutes >= startMinutes && currentMinutes < stopMinutes;
-      } else {
-        // Rentang melewati tengah malam, mis. 23:00 s.d. 06:00
-        isInWindow = currentMinutes >= startMinutes || currentMinutes < stopMinutes;
+  private async pauseRunning(ids: string[]): Promise<void> {
+    const running = new Set(this.manager.list().filter((t) => RUNNING.has(t.status)).map((t) => t.id));
+    for (const id of ids) {
+      if (!running.has(id)) continue;
+      try {
+        await this.manager.pause(id);
+        log.info(`Jam jadwal berakhir, menjeda ${id}`);
+      } catch (err) {
+        log.warn(`Scheduler gagal menjeda ${id}:`, err);
       }
-    } else {
-      isInWindow = currentMinutes >= startMinutes;
-    }
-
-    if (isInWindow) {
-      await this.processQueue();
-    } else {
-      this.hasTriggeredFinish = false;
     }
   }
 
   private async processQueue(): Promise<void> {
     const cfg = this.store.get();
     const tasks = this.manager.list();
-    const downloading = tasks.filter((t) => t.status === "downloading" || t.status === "retrying");
-    const pending = tasks.filter((t) => t.status === "queued" || t.status === "paused");
+    const running = tasks.filter((t) => RUNNING.has(t.status)).length;
+    const waiting = tasks.filter((t) => t.status === "paused" && !this.held.has(t.id));
 
-    const slotsAvailable = Math.max(0, cfg.maxSimultaneous - downloading.length);
-    if (slotsAvailable > 0 && pending.length > 0) {
-      this.hasTriggeredFinish = false;
-      for (let i = 0; i < Math.min(slotsAvailable, pending.length); i++) {
-        const task = pending[i];
-        if (!task) continue;
+    if (running > 0 || waiting.length > 0) {
+      this.sawWork = true;
+      for (const task of waiting.slice(0, Math.max(0, cfg.maxSimultaneous - running))) {
         log.info(`Scheduler mengaktifkan unduhan: ${task.filename || task.url}`);
         try {
           this.manager.resume(task.id);
+          this.started.add(task.id);
         } catch (err) {
           log.warn(`Scheduler gagal melanjutkan ${task.id}:`, err);
         }
       }
+      return;
     }
 
-    // Jika antrean selesai semua dan sebelumnya ada download
-    if (downloading.length === 0 && pending.length === 0 && tasks.length > 0) {
-      if (!this.hasTriggeredFinish) {
-        this.hasTriggeredFinish = true;
-        await this.handleOnFinish(cfg.onFinishAction);
-      }
+    if (this.sawWork) {
+      this.sawWork = false;
+      if (this.runFinishAction) this.runFinishAction(cfg.onFinishAction);
+      else await this.handleOnFinish(cfg.onFinishAction);
     }
   }
 

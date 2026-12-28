@@ -107,8 +107,8 @@ export function App() {
                 </h2>
                 <p className="mt-3 text-sm sm:text-base text-[#4b5563] dark:text-[#a0a8c2]">
                   {lang === "en"
-                    ? "Interactive isometric rig illustrating the 32-channel Range Distributor and atomic SQLite Write-Ahead Logging vault."
-                    : "Simulasi mesin isometrik interaktif yang menjelaskan pembagian 32 jalur Range dan penyimpanan aman SQLite Write-Ahead Logging."}
+                    ? "Interactive isometric rig illustrating the 16-channel Range Distributor and atomic SQLite Write-Ahead Logging vault."
+                    : "Simulasi mesin isometrik interaktif yang menjelaskan pembagian 16 jalur Range dan penyimpanan aman SQLite Write-Ahead Logging."}
                 </p>
               </motion.div>
 
@@ -139,8 +139,8 @@ export function App() {
                   </div>
                   <p className="text-[#4b5563] dark:text-[#a0a8c2] leading-relaxed">
                     {lang === "en"
-                      ? "Unlike standard browser downloads that pull a single stream, DownNux issues HTTP Range headers to split files into up to 32 concurrent slices, saturating available bandwidth."
-                      : "Berbeda dengan download biasa yang hanya mengandalkan 1 jalur, DownNux mengirim header HTTP Range untuk memecah file menjadi hingga 32 irisan paralel dan memaksimalkan kuota bandwidth."}
+                      ? "Unlike standard browser downloads that pull a single stream, DownNux issues HTTP Range headers to split files into up to 16 concurrent slices, saturating available bandwidth."
+                      : "Berbeda dengan download biasa yang hanya mengandalkan 1 jalur, DownNux mengirim header HTTP Range untuk memecah file menjadi hingga 16 irisan paralel dan memaksimalkan kuota bandwidth."}
                   </p>
                 </motion.div>
 
