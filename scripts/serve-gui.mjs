@@ -15,20 +15,29 @@ const mime = {
   ".json": "application/json",
 };
 
-const server = http.createServer((req, res) => {
-  const urlPath = req.url ? req.url.split("?")[0] : "/";
-  let file = path.join(dist, urlPath === "/" ? "index.html" : urlPath);
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    file = path.join(dist, "index.html");
+/** File di dalam dist, atau index.html untuk path lain (termasuk upaya keluar folder lewat ".."). */
+function resolveFile(url) {
+  const index = path.join(dist, "index.html");
+  try {
+    const file = path.resolve(dist, "." + path.posix.join("/", decodeURIComponent(url.split("?")[0])));
+    if (!file.startsWith(dist + path.sep)) return index;
+    return fs.statSync(file).isFile() ? file : index;
+  } catch {
+    return index;
   }
+}
+
+const server = http.createServer((req, res) => {
+  const file = resolveFile(req.url ?? "/");
   const ext = path.extname(file);
   res.writeHead(200, {
     "Content-Type": mime[ext] || "text/plain",
     "Cache-Control": "no-cache",
   });
-  fs.createReadStream(file).pipe(res);
+  fs.createReadStream(file).on("error", () => res.destroy()).pipe(res);
 });
 
-server.listen(1420, "0.0.0.0", () => {
-  console.log("DownNux GUI listening on http://0.0.0.0:1420");
+// Hanya untuk komputer ini; jangan buka ke jaringan lokal.
+server.listen(1420, "127.0.0.1", () => {
+  console.log("DownNux GUI listening on http://localhost:1420");
 });

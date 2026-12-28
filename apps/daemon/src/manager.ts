@@ -27,6 +27,7 @@ function spawnDetached(bin: string, args: string[], env?: NodeJS.ProcessEnv): vo
       detached: true,
       stdio: "ignore",
       windowsHide: true,
+      windowsVerbatimArguments: true,
       ...(env ? { env } : {}),
     });
     child.on("error", (err) => {
@@ -57,9 +58,10 @@ function openPathNative(targetPath: string, select = false): void {
   try {
     if (process.platform === "win32") {
       if (select) {
-        spawnDetached("explorer.exe", [`/select,${targetPath}`]);
+        spawnDetached("explorer.exe", [`/select,"${targetPath}"`]);
       } else {
-        spawnDetached("cmd.exe", ["/c", "start", '""', targetPath]);
+        // Jangan lewat cmd.exe: "&" di nama file akan dijalankan sebagai perintah.
+        spawnDetached("explorer.exe", [`"${targetPath}"`]);
       }
     } else if (process.platform === "darwin") {
       if (select) {

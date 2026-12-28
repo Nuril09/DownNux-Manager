@@ -9578,6 +9578,7 @@ function spawnDetached(bin, args, env) {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
+      windowsVerbatimArguments: true,
       ...env ? { env } : {}
     });
     child.on("error", (err) => {
@@ -9606,9 +9607,9 @@ function openPathNative(targetPath, select = false) {
   try {
     if (process.platform === "win32") {
       if (select) {
-        spawnDetached("explorer.exe", [`/select,${targetPath}`]);
+        spawnDetached("explorer.exe", [`/select,"${targetPath}"`]);
       } else {
-        spawnDetached("cmd.exe", ["/c", "start", '""', targetPath]);
+        spawnDetached("explorer.exe", [`"${targetPath}"`]);
       }
     } else if (process.platform === "darwin") {
       if (select) {
@@ -10299,6 +10300,9 @@ function detectFriendlyOsName() {
 }
 async function assertSocketFree(socketPath) {
   if (process.platform === "win32") {
+    if (DEFAULT_HTTP_PORT && await isAlive({ port: DEFAULT_HTTP_PORT, host: "127.0.0.1" })) {
+      throw new Error(`Daemon lain sudah berjalan di port ${DEFAULT_HTTP_PORT}`);
+    }
     return;
   }
   if (fs7.existsSync(socketPath) && await isAlive(socketPath)) {
@@ -10567,9 +10571,9 @@ function toRpcError(err) {
   log5.error("Error tak terduga saat memproses request", err);
   return { code: "INTERNAL", message: err?.message ?? String(err) };
 }
-function isAlive(socketPath) {
+function isAlive(target) {
   return new Promise((resolve) => {
-    const s = net2.createConnection(socketPath);
+    const s = typeof target === "string" ? net2.createConnection(target) : net2.createConnection(target);
     s.once("connect", () => {
       s.destroy();
       resolve(true);

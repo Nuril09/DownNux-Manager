@@ -58,6 +58,9 @@ function detectFriendlyOsName(): string {
 
 export async function assertSocketFree(socketPath: string): Promise<void> {
   if (process.platform === "win32") {
+    if (DEFAULT_HTTP_PORT && (await isAlive({ port: DEFAULT_HTTP_PORT, host: "127.0.0.1" }))) {
+      throw new Error(`Daemon lain sudah berjalan di port ${DEFAULT_HTTP_PORT}`);
+    }
     return;
   }
   if (fs.existsSync(socketPath) && (await isAlive(socketPath))) {
@@ -350,9 +353,9 @@ function toRpcError(err: unknown): RpcErrorBody {
   return { code: "INTERNAL", message: (err as Error)?.message ?? String(err) };
 }
 
-function isAlive(socketPath: string): Promise<boolean> {
+function isAlive(target: string | net.TcpNetConnectOpts): Promise<boolean> {
   return new Promise((resolve) => {
-    const s = net.createConnection(socketPath);
+    const s = typeof target === "string" ? net.createConnection(target) : net.createConnection(target);
     s.once("connect", () => {
       s.destroy();
       resolve(true);
