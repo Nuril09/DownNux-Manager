@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { DownloadEngine, EngineEvents, JobSpec, JobStatus } from "./types.ts";
 import { Aria2Engine } from "./aria2.ts";
-import { isMediaSite } from "@downnux/shared";
+import { isMediaUrl } from "@downnux/shared";
 import { YtDlpEngine } from "./ytdlp.ts";
 
 export class HybridEngine extends EventEmitter<EngineEvents> implements DownloadEngine {
@@ -33,7 +33,7 @@ export class HybridEngine extends EventEmitter<EngineEvents> implements Download
   }
 
   async add(spec: JobSpec): Promise<string> {
-    if (isMediaSite(spec.url)) {
+    if (spec.headers?.media || isMediaUrl(spec.url)) {
       const jobId = await this.ytdlp.add(spec);
       this.jobRoutes.set(jobId, "ytdlp");
       return jobId;

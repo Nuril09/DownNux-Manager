@@ -7824,7 +7824,9 @@ var RequestHeaders = external_exports.object({
   userAgent: external_exports.string().max(1024).optional(),
   format: external_exports.string().optional(),
   videoQuality: external_exports.string().optional(),
-  audioQuality: external_exports.string().optional()
+  audioQuality: external_exports.string().optional(),
+  /** true = paksa lewat yt-dlp (stream atau halaman video yang tidak terlihat dari URL-nya). */
+  media: external_exports.boolean().optional()
 });
 var AddTaskInput = external_exports.object({
   url: external_exports.string().min(1).refine(
@@ -7996,22 +7998,32 @@ var VIDEO_HOSTS = [
   "reddit.com",
   "facebook.com"
 ];
-function hostMatches(url, hosts) {
-  let host;
+function parseHttpUrl(url) {
   try {
     const u = new URL(url);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-    host = u.hostname.toLowerCase();
+    return u.protocol === "http:" || u.protocol === "https:" ? u : null;
   } catch {
-    return false;
+    return null;
   }
-  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+function matchHost(url, hosts) {
+  const host = parseHttpUrl(url)?.hostname.toLowerCase();
+  return host && hosts.find((h) => host === h || host.endsWith(`.${h}`)) || null;
+}
+function mediaSiteDomain(url) {
+  return matchHost(url, AUDIO_HOSTS) ?? matchHost(url, VIDEO_HOSTS);
 }
 function isAudioOnlySite(url) {
-  return hostMatches(url, AUDIO_HOSTS);
+  return matchHost(url, AUDIO_HOSTS) !== null;
 }
 function isMediaSite(url) {
-  return isAudioOnlySite(url) || hostMatches(url, VIDEO_HOSTS);
+  return mediaSiteDomain(url) !== null;
+}
+function isStreamManifest(url) {
+  return /\.(m3u8|mpd)$/i.test(parseHttpUrl(url)?.pathname ?? "");
+}
+function isMediaUrl(url) {
+  return isMediaSite(url) || isStreamManifest(url);
 }
 
 // packages/shared/src/node/paths.ts
@@ -8670,11 +8682,11 @@ var Aria2Engine = class extends EventEmitter {
 import { EventEmitter as EventEmitter3 } from "node:events";
 
 // apps/daemon/src/engine/ytdlp.ts
-import { spawn as spawn2, execFile as execFile2, execFileSync } from "node:child_process";
+import { spawn as spawn2, execFile as execFile2 } from "node:child_process";
 import { promisify as promisify2 } from "node:util";
-import fs4 from "node:fs";
+import fs5 from "node:fs";
 import os3 from "node:os";
-import path4 from "node:path";
+import path5 from "node:path";
 import crypto2 from "node:crypto";
 import { EventEmitter as EventEmitter2 } from "node:events";
 
@@ -8980,12 +8992,108 @@ async function findBestYoutubeUrlForSpotify(ytDlpBin, track) {
   return `ytsearch1:${track.searchQuery}`;
 }
 
+// apps/daemon/src/fsutil.ts
+import fs4 from "node:fs";
+import path4 from "node:path";
+function sanitizeFilename(name) {
+  let n = name.replace(/[\u0000-\u001f/\\]/g, "_").trim();
+  if (process.platform === "win32") n = n.replace(/[<>:"|?*]/g, "_").replace(/[. ]+$/, "");
+  if (n === "." || n === "..") n = "";
+  n = n.replace(/^\.+/, (m) => m.length === n.length ? "" : m);
+  while (Buffer.byteLength(n, "utf8") > 255) n = n.slice(0, -1);
+  return n;
+}
+function shortenStem(name, maxBytes = 200) {
+  const ext = path4.extname(name).slice(0, 10);
+  const chars = [...name.slice(0, name.length - path4.extname(name).length)];
+  while (Buffer.byteLength(chars.join(""), "utf8") > maxBytes) chars.pop();
+  return chars.join("").trimEnd() + ext;
+}
+function deleteYtDlpPartials(dir, filename) {
+  const stem = path4.basename(filename, path4.extname(filename));
+  if (!stem) return;
+  let entries = [];
+  try {
+    entries = fs4.readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    if (!e.startsWith(`${stem}.`)) continue;
+    const rest = e.slice(stem.length);
+    if (/^(\.f[\w-]+)?\.\w+(\.part(-Frag\d+(\.part)?)?|\.ytdl)$|^\.f\d[\w-]*\.\w+$|^\.temp\.\w+$/.test(rest)) {
+      unlinkQuiet(path4.join(dir, e));
+    }
+  }
+}
+function resolveTargetDir(dir) {
+  if (!path4.isAbsolute(dir) || dir.includes("\0")) {
+    throw new Error(`Folder tujuan harus path absolut: ${dir}`);
+  }
+  const resolved = path4.resolve(dir);
+  fs4.mkdirSync(resolved, { recursive: true });
+  return resolved;
+}
+function safeJoin(dir, filename) {
+  if (!filename) return null;
+  const p = path4.resolve(dir, filename);
+  if (path4.dirname(p) !== path4.resolve(dir)) return null;
+  return p;
+}
+function unlinkQuiet(p) {
+  try {
+    fs4.unlinkSync(p);
+  } catch {
+  }
+}
+
 // apps/daemon/src/engine/ytdlp.ts
 var execFileAsync2 = promisify2(execFile2);
 var log3 = logger("ytdlp");
+var NETWORK_ERROR = /timed out|getaddrinfo|failed to resolve|name resolution|network is unreachable|no route to host|connection (?:reset|refused|aborted|broken)|remote end closed|incompleteread|more expected|forcibly closed|actively refused|winerror 100\d\d|newconnectionerror|unable to connect/i;
+function classifyYtDlpError(stderr) {
+  if (/HTTP Error (?:403|408|429|5\d\d)/i.test(stderr)) return "limited";
+  if (NETWORK_ERROR.test(stderr)) return "transient";
+  if (/fragment \d+ not found|did not get any data blocks/i.test(stderr)) return "limited";
+  return "fatal";
+}
+function cookiesTxt(url, cookieHeader) {
+  const { hostname, protocol } = new URL(url);
+  const site = mediaSiteDomain(url);
+  const secure = protocol === "https:" ? "TRUE" : "FALSE";
+  const lines = ["# Netscape HTTP Cookie File"];
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    const name = part.slice(0, eq).trim();
+    const value = part.slice(eq + 1).trim();
+    if (eq < 1 || !name || /[\t\r\n]/.test(name + value)) continue;
+    const wide = site && !name.startsWith("__Host-");
+    lines.push([wide ? `.${site}` : hostname, wide ? "TRUE" : "FALSE", "/", secure, "0", name, value].join("	"));
+  }
+  return lines.join("\n") + "\n";
+}
+async function killTree(cp) {
+  if (!cp.pid || cp.exitCode !== null || cp.signalCode !== null) return;
+  const closed = new Promise((r) => cp.once("close", () => r()));
+  const signal = (sig) => {
+    try {
+      process.kill(-cp.pid, sig);
+    } catch {
+      cp.kill(sig);
+    }
+  };
+  if (process.platform === "win32") {
+    await execFileAsync2("taskkill", ["/pid", String(cp.pid), "/T", "/F"], { windowsHide: true }).catch(() => cp.kill());
+  } else {
+    signal("SIGTERM");
+  }
+  const timer = setTimeout(() => process.platform === "win32" ? cp.kill() : signal("SIGKILL"), 5e3);
+  await Promise.race([closed, new Promise((r) => setTimeout(r, 7e3).unref())]);
+  clearTimeout(timer);
+}
 async function tagMp3WithSpotifyMetadata(ffmpegBin, mp3Path, track) {
-  const dir = path4.dirname(mp3Path);
-  const tmpOut = path4.join(dir, `.downnux-tag-${crypto2.randomUUID()}.mp3`);
+  const dir = path5.dirname(mp3Path);
+  const tmpOut = path5.join(dir, `.downnux-tag-${crypto2.randomUUID()}.mp3`);
   let coverPath = null;
   try {
     if (track.coverUrl) {
@@ -8994,8 +9102,8 @@ async function tagMp3WithSpotifyMetadata(ffmpegBin, mp3Path, track) {
         if (res.ok) {
           const buf = Buffer.from(await res.arrayBuffer());
           if (buf.length > 0 && buf.length < 5 * 1024 * 1024) {
-            coverPath = path4.join(dir, `.downnux-cover-${crypto2.randomUUID()}.jpg`);
-            fs4.writeFileSync(coverPath, buf);
+            coverPath = path5.join(dir, `.downnux-cover-${crypto2.randomUUID()}.jpg`);
+            fs5.writeFileSync(coverPath, buf);
           }
         }
       } catch {
@@ -9017,26 +9125,46 @@ async function tagMp3WithSpotifyMetadata(ffmpegBin, mp3Path, track) {
     }
     args.push("-metadata", `comment=Matched via Spotify (${track.canonicalUrl})`, tmpOut);
     await execFileAsync2(ffmpegBin, args, { timeout: 15e3, windowsHide: true });
-    if (fs4.existsSync(tmpOut) && fs4.statSync(tmpOut).size > 0) {
-      fs4.renameSync(tmpOut, mp3Path);
+    if (fs5.existsSync(tmpOut) && fs5.statSync(tmpOut).size > 0) {
+      fs5.renameSync(tmpOut, mp3Path);
     }
   } catch (err) {
     log3.warn("Gagal menyematkan metadata ID3 Spotify, mempertahankan file MP3 asli:", err);
   } finally {
     try {
-      if (fs4.existsSync(tmpOut)) fs4.unlinkSync(tmpOut);
+      if (fs5.existsSync(tmpOut)) fs5.unlinkSync(tmpOut);
     } catch {
     }
     try {
-      if (coverPath && fs4.existsSync(coverPath)) fs4.unlinkSync(coverPath);
+      if (coverPath && fs5.existsSync(coverPath)) fs5.unlinkSync(coverPath);
     } catch {
     }
   }
 }
+function withCookieFile(args, url, cookie) {
+  const dir = fs5.mkdtempSync(path5.join(os3.tmpdir(), "downnux-ck-"));
+  const file = path5.join(dir, "cookies.txt");
+  fs5.writeFileSync(file, cookiesTxt(url, cookie), { mode: 384 });
+  return {
+    runArgs: [...args, "--cookies", file],
+    cleanup: () => fs5.rmSync(dir, { recursive: true, force: true })
+  };
+}
+function parseLine(line, status) {
+  if (line.startsWith("FINAL:")) {
+    status.finalPath = status.path = line.slice(6);
+    return;
+  }
+  const m = line.match(/^P:([^/]*)\/([^:]*):(.*)$/);
+  if (!m) return;
+  const [completed, total, speed] = m.slice(1).map((v) => Math.round(Number(v)));
+  if (completed > 0) status.completedBytes = completed;
+  if (total > 0) status.totalBytes = total;
+  if (speed >= 0) status.speed = speed;
+}
 var YtDlpEngine = class extends EventEmitter2 {
   name = "yt-dlp";
-  processes = /* @__PURE__ */ new Map();
-  statuses = /* @__PURE__ */ new Map();
+  jobs = /* @__PURE__ */ new Map();
   binaryPath = "";
   ffmpegPath = "";
   constructor() {
@@ -9050,36 +9178,36 @@ var YtDlpEngine = class extends EventEmitter2 {
     const binDir = process.env.DOWNNUX_BIN_DIR;
     const home = os3.homedir();
     const ytdlpCandidates = [
-      binDir ? path4.join(binDir, ytdlpExe) : void 0,
-      path4.join(path4.dirname(process.execPath), "bin", ytdlpExe),
-      path4.join(path4.dirname(process.execPath), ytdlpExe),
-      path4.join(process.cwd(), "bin", ytdlpExe),
-      path4.join(home, ".local/bin", ytdlpExe),
+      binDir ? path5.join(binDir, ytdlpExe) : void 0,
+      path5.join(path5.dirname(process.execPath), "bin", ytdlpExe),
+      path5.join(path5.dirname(process.execPath), ytdlpExe),
+      path5.join(process.cwd(), "bin", ytdlpExe),
+      path5.join(home, ".local/bin", ytdlpExe),
       "/usr/local/bin/yt-dlp",
       "/usr/bin/yt-dlp",
       "/opt/homebrew/bin/yt-dlp",
-      ...(process.env.PATH ?? "").split(path4.delimiter).map((d) => d && path4.join(d, ytdlpExe))
+      ...(process.env.PATH ?? "").split(path5.delimiter).map((d) => d && path5.join(d, ytdlpExe))
     ];
     for (const c of ytdlpCandidates) {
-      if (c && fs4.existsSync(c)) {
+      if (c && fs5.existsSync(c)) {
         this.binaryPath = c;
         break;
       }
     }
     if (!this.binaryPath) this.binaryPath = ytdlpExe;
     const ffmpegCandidates = [
-      binDir ? path4.join(binDir, ffmpegExe) : void 0,
-      path4.join(path4.dirname(process.execPath), "bin", ffmpegExe),
-      path4.join(path4.dirname(process.execPath), ffmpegExe),
-      path4.join(process.cwd(), "bin", ffmpegExe),
-      path4.join(home, ".local/bin", ffmpegExe),
+      binDir ? path5.join(binDir, ffmpegExe) : void 0,
+      path5.join(path5.dirname(process.execPath), "bin", ffmpegExe),
+      path5.join(path5.dirname(process.execPath), ffmpegExe),
+      path5.join(process.cwd(), "bin", ffmpegExe),
+      path5.join(home, ".local/bin", ffmpegExe),
       "/usr/bin/ffmpeg",
       "/usr/local/bin/ffmpeg",
       "/opt/homebrew/bin/ffmpeg",
-      ...(process.env.PATH ?? "").split(path4.delimiter).map((d) => d && path4.join(d, ffmpegExe))
+      ...(process.env.PATH ?? "").split(path5.delimiter).map((d) => d && path5.join(d, ffmpegExe))
     ];
     for (const c of ffmpegCandidates) {
-      if (c && fs4.existsSync(c)) {
+      if (c && fs5.existsSync(c)) {
         this.ffmpegPath = c;
         break;
       }
@@ -9089,13 +9217,7 @@ var YtDlpEngine = class extends EventEmitter2 {
     this.resolveBinaries();
   }
   async stop() {
-    for (const [id, cp] of this.processes) {
-      try {
-        cp.kill("SIGTERM");
-      } catch {
-      }
-    }
-    this.processes.clear();
+    await Promise.all([...this.jobs.keys()].map((id) => this.stopJob(id)));
   }
   version() {
     return "yt-dlp";
@@ -9122,14 +9244,17 @@ var YtDlpEngine = class extends EventEmitter2 {
         resolvedFilename = `${cleanTitle}.mp3`;
       } else {
         try {
-          const titleRes = execFileSync(this.binaryPath, [
+          const { stdout } = await execFileAsync2(this.binaryPath, [
             "--js-runtimes",
             `node:${process.execPath}`,
+            "--encoding",
+            "utf-8",
             "--print",
             "%(title)s",
             "--no-playlist",
             downloadTargetUrl
-          ], { encoding: "utf8", timeout: 8e3, windowsHide: true }).trim();
+          ], { encoding: "utf8", timeout: 15e3, windowsHide: true });
+          const titleRes = stdout.trim();
           if (titleRes) {
             const cleanTitle = titleRes.replace(/[\/\\?%*:|"<>]/g, "_").trim();
             resolvedFilename = `${cleanTitle}.${isAudioOnly ? "mp3" : "mp4"}`;
@@ -9141,26 +9266,40 @@ var YtDlpEngine = class extends EventEmitter2 {
     } else if (isAudioOnly && !/\.(mp3|m4a|flac|wav|ogg|opus)$/i.test(resolvedFilename)) {
       resolvedFilename = `${resolvedFilename.replace(/\.mp4$/i, "")}.mp3`;
     }
+    resolvedFilename = shortenStem(resolvedFilename);
+    const templateName = resolvedFilename.replaceAll("%", "%%");
     try {
-      fs4.mkdirSync(spec.dir, { recursive: true });
+      fs5.mkdirSync(spec.dir, { recursive: true });
     } catch {
     }
-    const initialStatus = {
+    const status = {
       state: "active",
       totalBytes: 0,
       completedBytes: 0,
       speed: 0,
       connections: 1,
-      path: resolvedFilename ? path4.join(spec.dir, resolvedFilename) : "",
+      path: resolvedFilename ? path5.join(spec.dir, resolvedFilename) : "",
       error: null
     };
-    this.statuses.set(jobId, initialStatus);
+    const job = { status, process: null, stopped: false };
+    this.jobs.set(jobId, job);
     const args = [
       "--js-runtimes",
       `node:${process.execPath}`,
       "--newline",
+      "--encoding",
+      "utf-8",
       "--progress-template",
-      "P:%(progress.downloaded_bytes)s/%(progress.total_bytes)s:%(progress.speed)s",
+      "P:%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s:%(progress.speed)s",
+      "--print",
+      "after_move:FINAL:%(filepath)s",
+      "--no-quiet",
+      "--no-simulate",
+      "--progress",
+      // Tanpa ini segmen yang gagal dilewati diam-diam dan videonya bolong.
+      "--abort-on-unavailable-fragments",
+      "--socket-timeout",
+      "20",
       "-P",
       spec.dir,
       "--no-playlist"
@@ -9170,7 +9309,7 @@ var YtDlpEngine = class extends EventEmitter2 {
     }
     if (isAudioOnly) {
       const bitrateArg = audioQuality === "192" ? "192K" : audioQuality === "128" ? "128K" : "320K";
-      const outputTemplate = resolvedFilename ? `${resolvedFilename.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}.%(ext)s` : "%(title)s.%(ext)s";
+      const outputTemplate = resolvedFilename ? `${templateName.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}.%(ext)s` : "%(title)s.%(ext)s";
       args.push(
         "-f",
         "bestaudio/best",
@@ -9210,113 +9349,104 @@ var YtDlpEngine = class extends EventEmitter2 {
         "--postprocessor-args",
         "VideoConvertor:-c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart",
         "-o",
-        resolvedFilename ? resolvedFilename : "%(title)s.%(ext)s"
+        templateName || "%(title)s.%(ext)s"
       );
     }
-    args.push(downloadTargetUrl);
-    log3.info(`Spawning yt-dlp: ${this.binaryPath} ${downloadTargetUrl}`);
-    const cp = spawn2(this.binaryPath, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    this.processes.set(jobId, cp);
-    let stdoutBuffer = "";
-    cp.stdout.on("data", (chunk) => {
-      stdoutBuffer += chunk.toString();
-      const lines = stdoutBuffer.split("\n");
-      stdoutBuffer = lines.pop() || "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        const extractDest = trimmed.match(/\[(?:ExtractAudio|Merger)\]\s+(?:Destination|Merging formats into):\s*["']?([^"']+)["']?$/i);
-        if (extractDest && extractDest[1]) {
-          initialStatus.path = extractDest[1].trim();
-        } else {
-          const destMatch = trimmed.match(/(?:Destination|Merging formats into):\s*["']?([^"']+)["']?$/i);
-          if (destMatch && destMatch[1] && (!isAudioOnly || !initialStatus.path)) {
-            initialStatus.path = destMatch[1].trim();
-          }
-        }
-        if (trimmed.startsWith("P:")) {
-          const content = trimmed.slice(2);
-          const [bytesPart, speedPart] = content.split(":");
-          if (bytesPart) {
-            const [completedStr, totalStr] = bytesPart.split("/");
-            const completed = Number(completedStr);
-            const total = Number(totalStr);
-            if (!isNaN(completed) && completed > 0) initialStatus.completedBytes = completed;
-            if (!isNaN(total) && total > 0) initialStatus.totalBytes = total;
-          }
-          if (speedPart && speedPart !== "NA") {
-            const speed = Number(speedPart);
-            if (!isNaN(speed)) initialStatus.speed = speed;
-          }
-        }
+    const cookie = spotifyTrack ? void 0 : spec.headers?.cookie;
+    const isKnownSite = mediaSiteDomain(downloadTargetUrl) !== null;
+    if (!isKnownSite) {
+      if (spec.headers?.referer) args.push("--referer", spec.headers.referer);
+      if (spec.headers?.userAgent) args.push("--user-agent", spec.headers.userAgent);
+    }
+    const finish = async () => {
+      const finalPath = status.finalPath || status.path;
+      if (spotifyTrack && this.ffmpegPath && finalPath && fs5.existsSync(finalPath)) {
+        await tagMp3WithSpotifyMetadata(this.ffmpegPath, finalPath, spotifyTrack);
       }
-    });
-    let stderrBuffer = "";
-    cp.stderr.on("data", (chunk) => {
-      stderrBuffer += chunk.toString();
-    });
-    cp.on("close", (code) => {
-      this.processes.delete(jobId);
-      if (code === 0) {
-        void (async () => {
-          const finalPath = initialStatus.path || (resolvedFilename ? path4.join(spec.dir, resolvedFilename) : "");
-          if (spotifyTrack && this.ffmpegPath && finalPath && fs4.existsSync(finalPath)) {
-            await tagMp3WithSpotifyMetadata(this.ffmpegPath, finalPath, spotifyTrack);
-          }
-          if (finalPath && fs4.existsSync(finalPath)) {
-            try {
-              const stat = fs4.statSync(finalPath);
-              if (stat.size > 0) {
-                initialStatus.totalBytes = stat.size;
-                initialStatus.completedBytes = stat.size;
-              }
-            } catch {
-            }
-          } else if (initialStatus.totalBytes > 0) {
-            initialStatus.completedBytes = initialStatus.totalBytes;
-          }
-          initialStatus.state = "complete";
-          initialStatus.speed = 0;
-        })();
-      } else {
-        initialStatus.state = "error";
-        initialStatus.speed = 0;
-        initialStatus.error = {
-          code: `ytdlp:${code}`,
-          message: stderrBuffer.slice(-200).trim() || `yt-dlp exited with code ${code}`,
-          kind: "fatal"
-        };
+      try {
+        const { size } = fs5.statSync(finalPath);
+        if (size > 0) status.totalBytes = status.completedBytes = size;
+      } catch {
+        if (status.totalBytes > 0) status.completedBytes = status.totalBytes;
       }
-    });
-    cp.on("error", (err) => {
-      this.processes.delete(jobId);
-      initialStatus.state = "error";
-      initialStatus.error = {
-        code: "ytdlp:spawn",
-        message: err.message,
-        kind: "fatal"
+      status.speed = 0;
+      status.state = "complete";
+    };
+    const run = (withCookies) => {
+      const { runArgs, cleanup } = withCookies ? withCookieFile(args, downloadTargetUrl, cookie) : { runArgs: args, cleanup: () => {
+      } };
+      log3.info(`Menjalankan yt-dlp (cookie: ${withCookies ? "ya" : "tidak"}): ${downloadTargetUrl}`);
+      const cp = this.spawnYtDlp([...runArgs, downloadTargetUrl]);
+      job.process = cp;
+      let stderr = "";
+      let settled = false;
+      const fail = (code, message, kind) => {
+        status.speed = 0;
+        status.error = { code, message, kind };
+        status.state = "error";
       };
-    });
+      cp.stdout.setEncoding("utf8");
+      cp.stderr.setEncoding("utf8");
+      let buffer = "";
+      cp.stdout.on("data", (chunk) => {
+        buffer += chunk;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) parseLine(line.trim(), status);
+      });
+      cp.stderr.on("data", (chunk) => {
+        stderr = (stderr + chunk).slice(-16384);
+      });
+      cp.on("close", (code) => {
+        cleanup();
+        if (settled) return;
+        settled = true;
+        job.process = null;
+        if (job.stopped) return;
+        parseLine(buffer.trim(), status);
+        if (code === 0) {
+          void finish();
+          return;
+        }
+        const kind = classifyYtDlpError(stderr);
+        if (kind !== "transient" && !withCookies && cookie) {
+          run(true);
+          return;
+        }
+        const message = stderr.split(/\r?\n/).filter((l) => l.startsWith("ERROR:")).pop() || stderr.trim();
+        fail(`ytdlp:${code}`, message.slice(0, 400) || `yt-dlp exited with code ${code}`, kind);
+      });
+      cp.on("error", (err) => {
+        cleanup();
+        if (settled) return;
+        settled = true;
+        job.process = null;
+        fail("ytdlp:spawn", err.message, "fatal");
+      });
+    };
+    run(Boolean(cookie) && !isKnownSite);
     return jobId;
   }
+  /** Dipisah supaya tes bisa mengganti prosesnya. */
+  spawnYtDlp(args) {
+    return spawn2(this.binaryPath, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      // Grup proses sendiri di POSIX, supaya ffmpeg ikut berhenti.
+      detached: process.platform !== "win32"
+    });
+  }
   async stopJob(jobId) {
-    const cp = this.processes.get(jobId);
-    if (cp) {
-      try {
-        cp.kill("SIGTERM");
-      } catch {
-      }
-      this.processes.delete(jobId);
-    }
-    const st = this.statuses.get(jobId);
-    if (st && st.state === "active") {
-      st.state = "paused";
-      st.speed = 0;
-    }
+    const job = this.jobs.get(jobId);
+    if (!job) return;
+    job.stopped = true;
+    this.jobs.delete(jobId);
+    if (job.process) await killTree(job.process);
   }
   async statusMany(jobIds) {
     const out = /* @__PURE__ */ new Map();
     for (const id of jobIds) {
-      out.set(id, this.statuses.get(id) || null);
+      out.set(id, this.jobs.get(id)?.status ?? null);
     }
     return out;
   }
@@ -9348,7 +9478,7 @@ var HybridEngine = class extends EventEmitter3 {
     return `${this.aria2.version()} + yt-dlp`;
   }
   async add(spec) {
-    if (isMediaSite(spec.url)) {
+    if (spec.headers?.media || isMediaUrl(spec.url)) {
       const jobId2 = await this.ytdlp.add(spec);
       this.jobRoutes.set(jobId2, "ytdlp");
       return jobId2;
@@ -9397,39 +9527,6 @@ import { spawn as spawn3 } from "node:child_process";
 import fs6 from "node:fs";
 import os4 from "node:os";
 import path6 from "node:path";
-
-// apps/daemon/src/fsutil.ts
-import fs5 from "node:fs";
-import path5 from "node:path";
-function sanitizeFilename(name) {
-  let n = name.replace(/[\u0000-\u001f/\\]/g, "_").trim();
-  if (n === "." || n === "..") n = "";
-  n = n.replace(/^\.+/, (m) => m.length === n.length ? "" : m);
-  while (Buffer.byteLength(n, "utf8") > 255) n = n.slice(0, -1);
-  return n;
-}
-function resolveTargetDir(dir) {
-  if (!path5.isAbsolute(dir) || dir.includes("\0")) {
-    throw new Error(`Folder tujuan harus path absolut: ${dir}`);
-  }
-  const resolved = path5.resolve(dir);
-  fs5.mkdirSync(resolved, { recursive: true });
-  return resolved;
-}
-function safeJoin(dir, filename) {
-  if (!filename) return null;
-  const p = path5.resolve(dir, filename);
-  if (path5.dirname(p) !== path5.resolve(dir)) return null;
-  return p;
-}
-function unlinkQuiet(p) {
-  try {
-    fs5.unlinkSync(p);
-  } catch {
-  }
-}
-
-// apps/daemon/src/manager.ts
 var log4 = logger("manager");
 function spawnDetached(bin, args, env) {
   try {
@@ -9571,11 +9668,13 @@ var DownloadManager = class extends EventEmitter4 {
       referer: defaultReferer,
       ...input.headers || {}
     };
+    let filename = input.filename ? sanitizeFilename(input.filename) : "";
+    if (filename && usesYtDlp(input.url, input.headers)) filename = shortenStem(filename);
     const t = {
       id: crypto3.randomUUID(),
       url: input.url,
       dir,
-      filename: input.filename ? sanitizeFilename(input.filename) : "",
+      filename,
       status: input.start ? "queued" : "paused",
       totalBytes: 0,
       completedBytes: 0,
@@ -9776,6 +9875,8 @@ var DownloadManager = class extends EventEmitter4 {
     const r = this.runtime(t.id);
     r.nextRetryAt = null;
     r.jobId = "pending";
+    const seq = ++r.startSeq;
+    const isStale = () => r.startSeq !== seq || this.rt.get(t.id) !== r || !this.tasks.has(t.id);
     this.setStatus(t, "downloading");
     try {
       const jobId = await this.engine.add({
@@ -9786,9 +9887,8 @@ var DownloadManager = class extends EventEmitter4 {
         headers: t.headers ?? void 0,
         torrentBase64: r.torrentBase64
       });
-      if (t.status !== "downloading" || !this.tasks.has(t.id)) {
+      if (isStale()) {
         await this.engine.stopJob(jobId);
-        r.jobId = null;
         return;
       }
       r.jobId = jobId;
@@ -9803,6 +9903,7 @@ var DownloadManager = class extends EventEmitter4 {
       } catch {
       }
     } catch (err) {
+      if (isStale()) return;
       r.jobId = null;
       log4.warn(`Gagal memulai ${t.id}`, err);
       const kind = err.kind === "fatal" ? "fatal" : "transient";
@@ -9817,6 +9918,7 @@ var DownloadManager = class extends EventEmitter4 {
     r.nextRetryAt = null;
     const jobId = r.jobId;
     r.jobId = null;
+    r.startSeq++;
     r.speed = 0;
     r.activeConnections = 0;
     if (jobId && jobId !== "pending") await this.engine.stopJob(jobId);
@@ -9826,6 +9928,7 @@ var DownloadManager = class extends EventEmitter4 {
     if (!p) return;
     unlinkQuiet(p);
     unlinkQuiet(`${p}.aria2`);
+    if (usesYtDlp(t.url, t.headers)) deleteYtDlpPartials(t.dir, t.filename);
   }
   backupPath(t) {
     return path6.join(t.dir, `.downnux-${t.id}.bak`);
@@ -9945,6 +10048,7 @@ var DownloadManager = class extends EventEmitter4 {
         r.activeConnections = 0;
         t.completedAt = Date.now();
         t.error = null;
+        if (s.finalPath) t.filename = path6.basename(s.finalPath);
         if (t.totalBytes > 0) t.completedBytes = t.totalBytes;
         this.restartCounts.delete(t.id);
         this.finishRepair(t);
@@ -10010,6 +10114,7 @@ var DownloadManager = class extends EventEmitter4 {
     for (const t of this.tasks.values()) {
       const r = this.runtime(t.id);
       if (r.jobId) {
+        r.startSeq++;
         r.jobId = null;
         this.setStatus(t, "queued");
       }
@@ -10058,8 +10163,11 @@ var DownloadManager = class extends EventEmitter4 {
     this.schedule();
   }
 };
+function usesYtDlp(url, headers) {
+  return Boolean(headers?.media) || isMediaUrl(url);
+}
 function emptyRuntime() {
-  return { jobId: null, speed: 0, activeConnections: 0, nextRetryAt: null, retryTimer: null, dirty: false };
+  return { jobId: null, startSeq: 0, speed: 0, activeConnections: 0, nextRetryAt: null, retryTimer: null, dirty: false };
 }
 function isFinal(s) {
   return s === "completed" || s === "failed" || s === "canceled";
@@ -10877,7 +10985,7 @@ async function probeUrl(url, baseDownloadDir, customHeaders, categoryDirs) {
       };
     }
   }
-  const isMedia = isMediaSite(url);
+  const isMedia = isMediaUrl(url);
   const audioOnly = isAudioOnlySite(url);
   if (isMedia) {
     const isWin = process.platform === "win32";
@@ -10915,6 +11023,8 @@ async function probeUrl(url, baseDownloadDir, customHeaders, categoryDirs) {
           "-J",
           "--no-playlist",
           "--no-warnings",
+          "--encoding",
+          "utf-8",
           url
         ],
         { encoding: "utf8", timeout: 15e3, maxBuffer: 16 * 1024 * 1024, windowsHide: true }

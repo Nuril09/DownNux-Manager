@@ -46,6 +46,8 @@ export interface JobStatus {
   connections: number;
   /** Path file final jika sudah diketahui. */
   path: string;
+  /** Path hasil akhir yang dilaporkan engine; mengalahkan nama file yang tercatat. */
+  finalPath?: string;
   error: JobError | null;
 
   // Extended BitTorrent & Segment data

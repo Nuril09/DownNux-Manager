@@ -14,22 +14,39 @@ const VIDEO_HOSTS = [
   "facebook.com",
 ];
 
-function hostMatches(url: string, hosts: string[]): boolean {
-  let host: string;
+function parseHttpUrl(url: string): URL | null {
   try {
     const u = new URL(url);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-    host = u.hostname.toLowerCase();
+    return u.protocol === "http:" || u.protocol === "https:" ? u : null;
   } catch {
-    return false;
+    return null;
   }
-  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+function matchHost(url: string, hosts: string[]): string | null {
+  const host = parseHttpUrl(url)?.hostname.toLowerCase();
+  return (host && hosts.find((h) => host === h || host.endsWith(`.${h}`))) || null;
+}
+
+/** Domain utama situs media, mis. "youtube.com" untuk m.youtube.com. */
+export function mediaSiteDomain(url: string): string | null {
+  return matchHost(url, AUDIO_HOSTS) ?? matchHost(url, VIDEO_HOSTS);
 }
 
 export function isAudioOnlySite(url: string): boolean {
-  return hostMatches(url, AUDIO_HOSTS);
+  return matchHost(url, AUDIO_HOSTS) !== null;
 }
 
 export function isMediaSite(url: string): boolean {
-  return isAudioOnlySite(url) || hostMatches(url, VIDEO_HOSTS);
+  return mediaSiteDomain(url) !== null;
+}
+
+/** Playlist HLS/DASH: isinya daftar segmen, jadi harus dirakit yt-dlp, bukan diunduh mentah. */
+export function isStreamManifest(url: string): boolean {
+  return /\.(m3u8|mpd)$/i.test(parseHttpUrl(url)?.pathname ?? "");
+}
+
+/** URL yang selalu ditangani yt-dlp. */
+export function isMediaUrl(url: string): boolean {
+  return isMediaSite(url) || isStreamManifest(url);
 }

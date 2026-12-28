@@ -1,22 +1,81 @@
-import { spawn, execFile, execFileSync, type ChildProcess } from "node:child_process";
+import { spawn, execFile, type ChildProcess } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
-import type { DownloadEngine, EngineEvents, JobSpec, JobStatus, JobError } from "./types.ts";
+import type { DownloadEngine, EngineEvents, ErrorKind, JobSpec, JobStatus } from "./types.ts";
 import {
   isSpotifyUrl,
   resolveSpotifyUrl,
   findBestYoutubeUrlForSpotify,
   type SpotifyTrackMetadata,
 } from "./spotify.ts";
-import { isAudioOnlySite } from "@downnux/shared";
+import { isAudioOnlySite, mediaSiteDomain } from "@downnux/shared";
+import { shortenStem } from "../fsutil.ts";
 import { logger } from "../log.ts";
 
 const execFileAsync = promisify(execFile);
 const log = logger("ytdlp");
+
+const NETWORK_ERROR =
+  /timed out|getaddrinfo|failed to resolve|name resolution|network is unreachable|no route to host|connection (?:reset|refused|aborted|broken)|remote end closed|incompleteread|more expected|forcibly closed|actively refused|winerror 100\d\d|newconnectionerror|unable to connect/i;
+
+/** Tentukan apakah kegagalan yt-dlp layak dicoba lagi. */
+export function classifyYtDlpError(stderr: string): ErrorKind {
+  if (/HTTP Error (?:403|408|429|5\d\d)/i.test(stderr)) return "limited";
+  if (NETWORK_ERROR.test(stderr)) return "transient";
+  if (/fragment \d+ not found|did not get any data blocks/i.test(stderr)) return "limited";
+  return "fatal";
+}
+
+/**
+ * Ubah header Cookie dari browser menjadi cookies.txt. Header tidak membawa domain, jadi cookie
+ * hanya diberikan ke situs asalnya: domain utama situs media, atau host persis untuk URL lain.
+ */
+export function cookiesTxt(url: string, cookieHeader: string): string {
+  const { hostname, protocol } = new URL(url);
+  const site = mediaSiteDomain(url);
+  const secure = protocol === "https:" ? "TRUE" : "FALSE";
+  const lines = ["# Netscape HTTP Cookie File"];
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    const name = part.slice(0, eq).trim();
+    const value = part.slice(eq + 1).trim();
+    if (eq < 1 || !name || /[\t\r\n]/.test(name + value)) continue;
+    const wide = site && !name.startsWith("__Host-");
+    lines.push([wide ? `.${site}` : hostname, wide ? "TRUE" : "FALSE", "/", secure, "0", name, value].join("\t"));
+  }
+  return lines.join("\n") + "\n";
+}
+
+/** Hentikan yt-dlp beserta anak prosesnya (yt-dlp.exe adalah pembungkus; ffmpeg proses terpisah). */
+async function killTree(cp: ChildProcess): Promise<void> {
+  if (!cp.pid || cp.exitCode !== null || cp.signalCode !== null) return;
+  const closed = new Promise<void>((r) => cp.once("close", () => r()));
+  const signal = (sig: NodeJS.Signals) => {
+    try {
+      process.kill(-cp.pid!, sig);
+    } catch {
+      cp.kill(sig);
+    }
+  };
+  if (process.platform === "win32") {
+    await execFileAsync("taskkill", ["/pid", String(cp.pid), "/T", "/F"], { windowsHide: true }).catch(() => cp.kill());
+  } else {
+    signal("SIGTERM");
+  }
+  const timer = setTimeout(() => (process.platform === "win32" ? cp.kill() : signal("SIGKILL")), 5000);
+  await Promise.race([closed, new Promise((r) => setTimeout(r, 7000).unref())]);
+  clearTimeout(timer);
+}
+
+interface Job {
+  status: JobStatus;
+  process: ChildProcess | null;
+  stopped: boolean;
+}
 
 async function tagMp3WithSpotifyMetadata(
   ffmpegBin: string,
@@ -75,10 +134,34 @@ async function tagMp3WithSpotifyMetadata(
   }
 }
 
+/** Cookie lewat file privat sementara, bukan argumen, supaya tidak terlihat di daftar proses. */
+function withCookieFile(args: string[], url: string, cookie: string): { runArgs: string[]; cleanup: () => void } {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "downnux-ck-"));
+  const file = path.join(dir, "cookies.txt");
+  fs.writeFileSync(file, cookiesTxt(url, cookie), { mode: 0o600 });
+  return {
+    runArgs: [...args, "--cookies", file],
+    cleanup: () => fs.rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+function parseLine(line: string, status: JobStatus): void {
+  if (line.startsWith("FINAL:")) {
+    status.finalPath = status.path = line.slice(6);
+    return;
+  }
+  // P:12345/67890:54321
+  const m = line.match(/^P:([^/]*)\/([^:]*):(.*)$/);
+  if (!m) return;
+  const [completed, total, speed] = m.slice(1).map((v) => Math.round(Number(v)));
+  if (completed! > 0) status.completedBytes = completed!;
+  if (total! > 0) status.totalBytes = total!;
+  if (speed! >= 0) status.speed = speed!;
+}
+
 export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadEngine {
   readonly name = "yt-dlp";
-  private processes = new Map<string, ChildProcess>();
-  private statuses = new Map<string, JobStatus>();
+  private jobs = new Map<string, Job>();
   private binaryPath: string = "";
   private ffmpegPath: string = "";
 
@@ -137,12 +220,7 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
   }
 
   async stop(): Promise<void> {
-    for (const [id, cp] of this.processes) {
-      try {
-        cp.kill("SIGTERM");
-      } catch {}
-    }
-    this.processes.clear();
+    await Promise.all([...this.jobs.keys()].map((id) => this.stopJob(id)));
   }
 
   version(): string {
@@ -180,12 +258,14 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
         resolvedFilename = `${cleanTitle}.mp3`;
       } else {
         try {
-          const titleRes = execFileSync(this.binaryPath, [
+          const { stdout } = await execFileAsync(this.binaryPath, [
             "--js-runtimes", `node:${process.execPath}`,
+            "--encoding", "utf-8",
             "--print", "%(title)s",
             "--no-playlist",
             downloadTargetUrl,
-          ], { encoding: "utf8", timeout: 8000, windowsHide: true }).trim();
+          ], { encoding: "utf8", timeout: 15_000, windowsHide: true });
+          const titleRes = stdout.trim();
           if (titleRes) {
             const cleanTitle = titleRes.replace(/[\/\\?%*:|"<>]/g, "_").trim();
             resolvedFilename = `${cleanTitle}.${isAudioOnly ? "mp3" : "mp4"}`;
@@ -198,11 +278,15 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
       resolvedFilename = `${resolvedFilename.replace(/\.mp4$/i, "")}.mp3`;
     }
 
+    resolvedFilename = shortenStem(resolvedFilename);
+    // "%" di nama file bukan bagian dari template keluaran yt-dlp.
+    const templateName = resolvedFilename.replaceAll("%", "%%");
+
     try {
       fs.mkdirSync(spec.dir, { recursive: true });
     } catch {}
 
-    const initialStatus: JobStatus = {
+    const status: JobStatus = {
       state: "active",
       totalBytes: 0,
       completedBytes: 0,
@@ -211,12 +295,21 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
       path: resolvedFilename ? path.join(spec.dir, resolvedFilename) : "",
       error: null,
     };
-    this.statuses.set(jobId, initialStatus);
+    const job: Job = { status, process: null, stopped: false };
+    this.jobs.set(jobId, job);
 
     const args: string[] = [
       "--js-runtimes", `node:${process.execPath}`,
       "--newline",
-      "--progress-template", "P:%(progress.downloaded_bytes)s/%(progress.total_bytes)s:%(progress.speed)s",
+      "--encoding", "utf-8",
+      "--progress-template", "P:%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s:%(progress.speed)s",
+      "--print", "after_move:FINAL:%(filepath)s",
+      "--no-quiet",
+      "--no-simulate",
+      "--progress",
+      // Tanpa ini segmen yang gagal dilewati diam-diam dan videonya bolong.
+      "--abort-on-unavailable-fragments",
+      "--socket-timeout", "20",
       "-P", spec.dir,
       "--no-playlist",
     ];
@@ -229,7 +322,7 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
       const bitrateArg =
         audioQuality === "192" ? "192K" : audioQuality === "128" ? "128K" : "320K";
       const outputTemplate = resolvedFilename
-        ? `${resolvedFilename.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}.%(ext)s`
+        ? `${templateName.replace(/\.(mp3|m4a|flac|wav|ogg|opus)$/i, "")}.%(ext)s`
         : "%(title)s.%(ext)s";
       args.push(
         "-f", "bestaudio/best",
@@ -262,125 +355,116 @@ export class YtDlpEngine extends EventEmitter<EngineEvents> implements DownloadE
         "--recode-video", "mp4",
         "--postprocessor-args", "Merger:-movflags +faststart",
         "--postprocessor-args", "VideoConvertor:-c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart",
-        "-o", resolvedFilename ? resolvedFilename : "%(title)s.%(ext)s"
+        "-o", templateName || "%(title)s.%(ext)s"
       );
     }
 
-    args.push(downloadTargetUrl);
+    const cookie = spotifyTrack ? undefined : spec.headers?.cookie;
+    // Stream dan halaman biasa sering menolak permintaan tanpa identitas browser yang sama.
+    const isKnownSite = mediaSiteDomain(downloadTargetUrl) !== null;
+    if (!isKnownSite) {
+      if (spec.headers?.referer) args.push("--referer", spec.headers.referer);
+      if (spec.headers?.userAgent) args.push("--user-agent", spec.headers.userAgent);
+    }
 
-    log.info(`Spawning yt-dlp: ${this.binaryPath} ${downloadTargetUrl}`);
-    const cp = spawn(this.binaryPath, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    this.processes.set(jobId, cp);
-
-    let stdoutBuffer = "";
-
-    cp.stdout.on("data", (chunk: Buffer) => {
-      stdoutBuffer += chunk.toString();
-      const lines = stdoutBuffer.split("\n");
-      stdoutBuffer = lines.pop() || "";
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        // Destination detection
-        const extractDest = trimmed.match(/\[(?:ExtractAudio|Merger)\]\s+(?:Destination|Merging formats into):\s*["']?([^"']+)["']?$/i);
-        if (extractDest && extractDest[1]) {
-          initialStatus.path = extractDest[1].trim();
-        } else {
-          const destMatch = trimmed.match(/(?:Destination|Merging formats into):\s*["']?([^"']+)["']?$/i);
-          if (destMatch && destMatch[1] && (!isAudioOnly || !initialStatus.path)) {
-            initialStatus.path = destMatch[1].trim();
-          }
-        }
-
-        // Progress line: P:12345/67890:54321
-        if (trimmed.startsWith("P:")) {
-          const content = trimmed.slice(2);
-          const [bytesPart, speedPart] = content.split(":");
-          if (bytesPart) {
-            const [completedStr, totalStr] = bytesPart.split("/");
-            const completed = Number(completedStr);
-            const total = Number(totalStr);
-            if (!isNaN(completed) && completed > 0) initialStatus.completedBytes = completed;
-            if (!isNaN(total) && total > 0) initialStatus.totalBytes = total;
-          }
-          if (speedPart && speedPart !== "NA") {
-            const speed = Number(speedPart);
-            if (!isNaN(speed)) initialStatus.speed = speed;
-          }
-        }
+    const finish = async () => {
+      const finalPath = status.finalPath || status.path;
+      if (spotifyTrack && this.ffmpegPath && finalPath && fs.existsSync(finalPath)) {
+        await tagMp3WithSpotifyMetadata(this.ffmpegPath, finalPath, spotifyTrack);
       }
-    });
-
-    let stderrBuffer = "";
-    cp.stderr.on("data", (chunk: Buffer) => {
-      stderrBuffer += chunk.toString();
-    });
-
-    cp.on("close", (code) => {
-      this.processes.delete(jobId);
-      if (code === 0) {
-        void (async () => {
-          const finalPath = initialStatus.path || (resolvedFilename ? path.join(spec.dir, resolvedFilename) : "");
-          if (spotifyTrack && this.ffmpegPath && finalPath && fs.existsSync(finalPath)) {
-            await tagMp3WithSpotifyMetadata(this.ffmpegPath, finalPath, spotifyTrack);
-          }
-          if (finalPath && fs.existsSync(finalPath)) {
-            try {
-              const stat = fs.statSync(finalPath);
-              if (stat.size > 0) {
-                initialStatus.totalBytes = stat.size;
-                initialStatus.completedBytes = stat.size;
-              }
-            } catch {}
-          } else if (initialStatus.totalBytes > 0) {
-            initialStatus.completedBytes = initialStatus.totalBytes;
-          }
-          initialStatus.state = "complete";
-          initialStatus.speed = 0;
-        })();
-      } else {
-        initialStatus.state = "error";
-        initialStatus.speed = 0;
-        initialStatus.error = {
-          code: `ytdlp:${code}`,
-          message: stderrBuffer.slice(-200).trim() || `yt-dlp exited with code ${code}`,
-          kind: "fatal",
-        };
+      try {
+        const { size } = fs.statSync(finalPath);
+        if (size > 0) status.totalBytes = status.completedBytes = size;
+      } catch {
+        if (status.totalBytes > 0) status.completedBytes = status.totalBytes;
       }
-    });
+      status.speed = 0;
+      status.state = "complete";
+    };
 
-    cp.on("error", (err) => {
-      this.processes.delete(jobId);
-      initialStatus.state = "error";
-      initialStatus.error = {
-        code: "ytdlp:spawn",
-        message: err.message,
-        kind: "fatal",
+    const run = (withCookies: boolean) => {
+      const { runArgs, cleanup } = withCookies ? withCookieFile(args, downloadTargetUrl, cookie!) : { runArgs: args, cleanup: () => {} };
+      log.info(`Menjalankan yt-dlp (cookie: ${withCookies ? "ya" : "tidak"}): ${downloadTargetUrl}`);
+      const cp = this.spawnYtDlp([...runArgs, downloadTargetUrl]);
+      job.process = cp;
+      let stderr = "";
+      let settled = false;
+
+      const fail = (code: string, message: string, kind: ErrorKind) => {
+        status.speed = 0;
+        status.error = { code, message, kind };
+        status.state = "error";
       };
-    });
+
+      cp.stdout!.setEncoding("utf8");
+      cp.stderr!.setEncoding("utf8");
+      let buffer = "";
+      cp.stdout!.on("data", (chunk: string) => {
+        buffer += chunk;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) parseLine(line.trim(), status);
+      });
+      cp.stderr!.on("data", (chunk: string) => {
+        stderr = (stderr + chunk).slice(-16_384);
+      });
+
+      cp.on("close", (code) => {
+        cleanup();
+        if (settled) return;
+        settled = true;
+        job.process = null;
+        if (job.stopped) return;
+        parseLine(buffer.trim(), status);
+        if (code === 0) {
+          void finish();
+          return;
+        }
+        const kind = classifyYtDlpError(stderr);
+        // Cookie login hanya dipakai jika situs menolak akses tanpa login.
+        if (kind !== "transient" && !withCookies && cookie) {
+          run(true);
+          return;
+        }
+        const message = stderr.split(/\r?\n/).filter((l) => l.startsWith("ERROR:")).pop() || stderr.trim();
+        fail(`ytdlp:${code}`, message.slice(0, 400) || `yt-dlp exited with code ${code}`, kind);
+      });
+
+      cp.on("error", (err) => {
+        cleanup();
+        if (settled) return;
+        settled = true;
+        job.process = null;
+        fail("ytdlp:spawn", err.message, "fatal");
+      });
+    };
+    run(Boolean(cookie) && !isKnownSite);
 
     return jobId;
   }
 
+  /** Dipisah supaya tes bisa mengganti prosesnya. */
+  protected spawnYtDlp(args: string[]): ChildProcess {
+    return spawn(this.binaryPath, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      // Grup proses sendiri di POSIX, supaya ffmpeg ikut berhenti.
+      detached: process.platform !== "win32",
+    });
+  }
+
   async stopJob(jobId: string): Promise<void> {
-    const cp = this.processes.get(jobId);
-    if (cp) {
-      try {
-        cp.kill("SIGTERM");
-      } catch {}
-      this.processes.delete(jobId);
-    }
-    const st = this.statuses.get(jobId);
-    if (st && st.state === "active") {
-      st.state = "paused";
-      st.speed = 0;
-    }
+    const job = this.jobs.get(jobId);
+    if (!job) return;
+    job.stopped = true;
+    this.jobs.delete(jobId);
+    if (job.process) await killTree(job.process);
   }
 
   async statusMany(jobIds: string[]): Promise<Map<string, JobStatus | null>> {
     const out = new Map<string, JobStatus | null>();
     for (const id of jobIds) {
-      out.set(id, this.statuses.get(id) || null);
+      out.set(id, this.jobs.get(id)?.status ?? null);
     }
     return out;
   }

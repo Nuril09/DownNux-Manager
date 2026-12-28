@@ -29,6 +29,8 @@ export const RequestHeaders = z.object({
   format: z.string().optional(),
   videoQuality: z.string().optional(),
   audioQuality: z.string().optional(),
+  /** true = paksa lewat yt-dlp (stream atau halaman video yang tidak terlihat dari URL-nya). */
+  media: z.boolean().optional(),
 });
 export type RequestHeaders = z.infer<typeof RequestHeaders>;
 

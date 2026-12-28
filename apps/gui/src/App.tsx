@@ -37,7 +37,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { translations, type Lang } from "./i18n";
-import { isAudioOnlySite, isMediaSite } from "@downnux/shared/media";
+import { isAudioOnlySite, isMediaUrl as isMediaLink } from "@downnux/shared/media";
 import { SettingsView, type SettingsData } from "./components/SettingsView";
 import { SchedulerView, type ScheduleConfigData } from "./components/SchedulerView";
 import { DownloadDetailModal } from "./components/DownloadDetailModal";
@@ -524,7 +524,7 @@ export function App() {
 
   const isMediaUrl =
     isAudioOnlyUrl ||
-    isMediaSite(newUrl);
+    isMediaLink(newUrl);
 
   const handleUrlChange = (val: string) => {
     setNewUrl(val);
@@ -535,7 +535,7 @@ export function App() {
         setDownloadFormat("mp3");
         setNewFilename("");
         setSaveDir("");
-      } else if (isMediaSite(val)) {
+      } else if (isMediaLink(val)) {
         if (!newFilename || newFilename === "video.mp4" || newFilename === "audio.mp3") {
           setNewFilename("");
         }

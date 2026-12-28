@@ -4,10 +4,17 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { AddTaskInput, type AddTaskInput as AddTaskInputT, type Task } from "@downnux/shared";
+import { AddTaskInput, isMediaUrl, type AddTaskInput as AddTaskInputT, type Task } from "@downnux/shared";
 import { toPublicTask, type StoredTask, type TaskStore } from "./db.ts";
 import type { DownloadEngine, JobError, JobStatus } from "./engine/types.ts";
-import { resolveTargetDir, safeJoin, sanitizeFilename, unlinkQuiet } from "./fsutil.ts";
+import {
+  deleteYtDlpPartials,
+  resolveTargetDir,
+  safeJoin,
+  sanitizeFilename,
+  shortenStem,
+  unlinkQuiet,
+} from "./fsutil.ts";
 import { logger } from "./log.ts";
 import type { SettingsStore } from "./settings.ts";
 
@@ -93,6 +100,8 @@ export class ManagerError extends Error {
 
 interface Runtime {
   jobId: string | null;
+  /** Naik setiap job dimulai atau dilepas; startJob yang tertinggal mengenali dirinya dari sini. */
+  startSeq: number;
   speed: number;
   activeConnections: number;
   nextRetryAt: number | null;
@@ -194,11 +203,14 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
       ...(input.headers || {}),
     };
 
+    let filename = input.filename ? sanitizeFilename(input.filename) : "";
+    if (filename && usesYtDlp(input.url, input.headers)) filename = shortenStem(filename);
+
     const t: StoredTask = {
       id: crypto.randomUUID(),
       url: input.url,
       dir,
-      filename: input.filename ? sanitizeFilename(input.filename) : "",
+      filename,
       status: input.start ? "queued" : "paused",
       totalBytes: 0,
       completedBytes: 0,
@@ -419,6 +431,8 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     r.nextRetryAt = null;
     // Tandai segera agar schedule() tidak memulai task yang sama dua kali.
     r.jobId = "pending";
+    const seq = ++r.startSeq;
+    const isStale = () => r.startSeq !== seq || this.rt.get(t.id) !== r || !this.tasks.has(t.id);
     this.setStatus(t, "downloading");
     try {
       const jobId = await this.engine.add({
@@ -430,9 +444,8 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
         torrentBase64: r.torrentBase64,
       });
       // Pengguna bisa saja menjeda/membatalkan selama addUri berjalan.
-      if (t.status !== "downloading" || !this.tasks.has(t.id)) {
+      if (isStale()) {
         await this.engine.stopJob(jobId);
-        r.jobId = null;
         return;
       }
       r.jobId = jobId;
@@ -446,6 +459,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
         }
       } catch { }
     } catch (err) {
+      if (isStale()) return;
       r.jobId = null;
       log.warn(`Gagal memulai ${t.id}`, err);
       const kind = (err as { kind?: "fatal" | "transient" }).kind === "fatal" ? "fatal" : "transient";
@@ -461,6 +475,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     r.nextRetryAt = null;
     const jobId = r.jobId;
     r.jobId = null;
+    r.startSeq++;
     r.speed = 0;
     r.activeConnections = 0;
     if (jobId && jobId !== "pending") await this.engine.stopJob(jobId);
@@ -471,6 +486,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     if (!p) return;
     unlinkQuiet(p);
     unlinkQuiet(`${p}.aria2`);
+    if (usesYtDlp(t.url, t.headers)) deleteYtDlpPartials(t.dir, t.filename);
   }
 
   private backupPath(t: StoredTask): string {
@@ -606,6 +622,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
         r.activeConnections = 0;
         t.completedAt = Date.now();
         t.error = null;
+        if (s.finalPath) t.filename = path.basename(s.finalPath);
         if (t.totalBytes > 0) t.completedBytes = t.totalBytes;
         this.restartCounts.delete(t.id);
         this.finishRepair(t);
@@ -677,6 +694,7 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
     for (const t of this.tasks.values()) {
       const r = this.runtime(t.id);
       if (r.jobId) {
+        r.startSeq++;
         r.jobId = null;
         this.setStatus(t, "queued");
       }
@@ -728,8 +746,12 @@ export class DownloadManager extends EventEmitter<ManagerEvents> {
   }
 }
 
+function usesYtDlp(url: string, headers?: StoredTask["headers"]): boolean {
+  return Boolean(headers?.media) || isMediaUrl(url);
+}
+
 function emptyRuntime(): Runtime {
-  return { jobId: null, speed: 0, activeConnections: 0, nextRetryAt: null, retryTimer: null, dirty: false };
+  return { jobId: null, startSeq: 0, speed: 0, activeConnections: 0, nextRetryAt: null, retryTimer: null, dirty: false };
 }
 
 function isFinal(s: StoredTask["status"]): boolean {

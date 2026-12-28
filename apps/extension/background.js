@@ -74,7 +74,7 @@ async function cookieHeaderFor(url) {
   }
 }
 
-async function sendToApp({ url, referrer, filename, format, videoQuality, audioQuality }) {
+async function sendToApp({ url, referrer, filename, format, videoQuality, audioQuality, media }) {
   const isAudioSite = AUDIO_PLATFORM_RE.test(url);
   const effectiveFormat = isAudioSite ? "audio" : format;
   const effectiveAudioQuality = effectiveFormat === "audio" ? (audioQuality || "320") : audioQuality;
@@ -83,6 +83,7 @@ async function sendToApp({ url, referrer, filename, format, videoQuality, audioQ
   const headers = { userAgent: navigator.userAgent };
   if (cookie) headers.cookie = cookie;
   if (referrer) headers.referer = referrer;
+  if (media) headers.media = true; // stream atau halaman video: rakit lewat yt-dlp
   if (effectiveFormat) headers.format = effectiveFormat;
   if (videoQuality && effectiveFormat !== "audio") headers.videoQuality = videoQuality;
   if (effectiveAudioQuality) headers.audioQuality = effectiveAudioQuality;
@@ -276,13 +277,14 @@ async function downloadVideo({ src, pageUrl, title, quality, audioQuality }, tab
     return sendToApp({ url: direct.url, referrer: pageUrl, filename: title ? `${title}.mp4` : undefined });
   }
   if (stream) {
-    return sendToApp({ url: stream.url, referrer: pageUrl, filename: title ? `${title}.mp4` : undefined });
+    return sendToApp({ url: stream.url, referrer: pageUrl, filename: title ? `${title}.mp4` : undefined, media: true });
   }
 
   return sendToApp({
     url: pageUrl,
     referrer: pageUrl,
     filename: title ? `${title}.mp4` : undefined,
+    media: true,
   });
 }
 
@@ -304,6 +306,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           format: msg.format,
           videoQuality: msg.videoQuality,
           audioQuality: msg.audioQuality,
+          media: msg.media,
         });
       default:
         throw new Error(`Pesan tidak dikenal: ${msg.type}`);

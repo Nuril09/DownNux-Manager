@@ -4,11 +4,39 @@ import path from "node:path";
 /** Bersihkan nama file dari input luar (browser/URL) supaya tidak bisa keluar folder. */
 export function sanitizeFilename(name: string): string {
   let n = name.replace(/[\u0000-\u001f/\\]/g, "_").trim();
+  if (process.platform === "win32") n = n.replace(/[<>:"|?*]/g, "_").replace(/[. ]+$/, "");
   if (n === "." || n === "..") n = "";
   n = n.replace(/^\.+/, (m) => (m.length === n.length ? "" : m));
   // Batasi 255 byte (bukan karakter) untuk ext4.
   while (Buffer.byteLength(n, "utf8") > 255) n = n.slice(0, -1);
   return n;
+}
+
+/** Pendekkan nama tanpa ekstensi supaya masih muat akhiran sementara yt-dlp (.f137.mp4.part-Frag12). */
+export function shortenStem(name: string, maxBytes = 200): string {
+  const ext = path.extname(name).slice(0, 10);
+  const chars = [...name.slice(0, name.length - path.extname(name).length)];
+  while (Buffer.byteLength(chars.join(""), "utf8") > maxBytes) chars.pop();
+  return chars.join("").trimEnd() + ext;
+}
+
+/** Hapus file sementara yt-dlp untuk satu unduhan: .part, .ytdl, dan trek terpisah (.f137.mp4). */
+export function deleteYtDlpPartials(dir: string, filename: string): void {
+  const stem = path.basename(filename, path.extname(filename));
+  if (!stem) return;
+  let entries: string[] = [];
+  try {
+    entries = fs.readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    if (!e.startsWith(`${stem}.`)) continue;
+    const rest = e.slice(stem.length);
+    if (/^(\.f[\w-]+)?\.\w+(\.part(-Frag\d+(\.part)?)?|\.ytdl)$|^\.f\d[\w-]*\.\w+$|^\.temp\.\w+$/.test(rest)) {
+      unlinkQuiet(path.join(dir, e));
+    }
+  }
 }
 
 /** Validasi folder tujuan: harus absolut, lalu dibuat jika belum ada. */

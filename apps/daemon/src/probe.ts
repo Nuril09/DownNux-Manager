@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { isAudioOnlySite, isMediaSite, type MediaSizeEstimates, type UrlProbeResult } from "@downnux/shared";
+import { isAudioOnlySite, isMediaUrl, type MediaSizeEstimates, type UrlProbeResult } from "@downnux/shared";
 import { formatDuration, isSpotifyUrl, resolveSpotifyUrl } from "./engine/spotify.ts";
 import { logger } from "./log.ts";
 
@@ -312,7 +312,7 @@ export async function probeUrl(
     }
   }
 
-  const isMedia = isMediaSite(url);
+  const isMedia = isMediaUrl(url);
   const audioOnly = isAudioOnlySite(url);
 
   // 1. YouTube / Social Video & Audio Probe via yt-dlp
@@ -355,6 +355,7 @@ export async function probeUrl(
           "-J",
           "--no-playlist",
           "--no-warnings",
+          "--encoding", "utf-8",
           url,
         ],
         { encoding: "utf8", timeout: 15000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },

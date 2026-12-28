@@ -196,11 +196,12 @@ async function init() {
       const dlBtn = document.createElement("button");
       dlBtn.className = "btn";
       dlBtn.textContent = "Download";
-      wireQuickButton(
-        dlBtn,
-        { type: "download-url", url: item.url, referrer: tab.url },
-        "Download",
-      );
+      const payload = { type: "download-url", url: item.url, referrer: tab.url };
+      if (item.kind === "hls" || item.kind === "dash") {
+        payload.media = true;
+        payload.filename = `${(tab.title || "video").replace(/[\/\\?%*:|"<>]/g, "_").slice(0, 200)}.mp4`;
+      }
+      wireQuickButton(dlBtn, payload, "Download");
 
       row.appendChild(dlBtn);
       mediaContainer.appendChild(row);
