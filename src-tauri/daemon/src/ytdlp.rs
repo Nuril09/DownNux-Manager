@@ -34,7 +34,10 @@ pub fn classify(stderr: &str) -> ErrorKind {
     let network = re!(
         r"(?i)timed out|getaddrinfo|failed to resolve|name resolution|network is unreachable|no route to host|connection (?:reset|refused|aborted|broken)|remote end closed|incompleteread|more expected|forcibly closed|actively refused|winerror 100\d\d|newconnectionerror|unable to connect"
     );
-    if re!(r"(?i)HTTP Error (?:403|408|429|5\d\d)").is_match(stderr) {
+    // Mencoba ulang saat YouTube mencurigai bot hanya memperpanjang pembatasannya.
+    if re!(r"(?i)not a bot").is_match(stderr) {
+        ErrorKind::Fatal
+    } else if re!(r"(?i)HTTP Error (?:403|408|429|5\d\d)").is_match(stderr) {
         ErrorKind::Limited
     } else if network.is_match(stderr) {
         ErrorKind::Transient
@@ -53,6 +56,8 @@ pub fn describe(stderr: &str) -> String {
         "Situs ini tampaknya diblokir penyedia internet. Isi Network Proxy di Pengaturan atau pakai VPN."
     } else if re!(r"(?i)proxy").is_match(&line) {
         "Tidak bisa tersambung lewat proxy. Periksa Network Proxy di Pengaturan."
+    } else if re!(r"(?i)not a bot").is_match(&line) {
+        "YouTube membatasi jaringan ini untuk sementara. Tunggu dulu, ganti jaringan, atau unduh lewat ekstensi DownNux dari browser yang sudah login."
     } else if re!(r"(?i)log ?in|logged.in|sign in|cookies|private|empty media response|rate-limit").is_match(&line) {
         "Video ini mungkin butuh login. Buka di browser lalu unduh lewat ekstensi DownNux."
     } else if re!(r"(?i)unable to obtain file audio codec").is_match(&line) {
@@ -502,6 +507,14 @@ mod tests {
         assert!(describe("WARNING: x\nERROR: [Instagram] a: Instagram sent an empty media response").contains("ekstensi DownNux"));
         assert_eq!(describe("ERROR: Video unavailable"), "ERROR: Video unavailable");
         assert_eq!(describe(""), "");
+    }
+
+    #[test]
+    fn bot_check_is_not_retried() {
+        let e = "WARNING: [youtube] a: HTTP Error 429: Too Many Requests\nERROR: [youtube] a: Sign in to confirm you’re not a bot. Use --cookies";
+        assert!(matches!(classify(e), ErrorKind::Fatal));
+        assert!(describe(e).starts_with("YouTube membatasi"));
+        assert!(matches!(classify("ERROR: HTTP Error 429: Too Many Requests"), ErrorKind::Limited));
     }
 
     #[test]
