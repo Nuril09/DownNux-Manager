@@ -66,9 +66,9 @@ export function SchedulerView({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#f7f8fa] dark:bg-[#12131a] select-none">
+    <div className="flex-1 flex flex-col overflow-hidden g-pane m-3 mt-0 select-none">
       {/* Header */}
-      <div className="h-[52px] border-b border-[#e7e9ef] dark:border-[#2a2c3d] px-6 flex items-center justify-between flex-shrink-0 bg-white/70 dark:bg-[#181926]/70 backdrop-blur-md">
+      <div className="h-[52px] border-b border-line px-6 flex items-center justify-between flex-shrink-0 backdrop-blur-md">
         <div className="flex items-center space-x-2">
           <Clock className="w-4 h-4 text-[#6554c0]" />
           <h2 className="text-[14px] font-bold text-[#202631] dark:text-white">
@@ -78,7 +78,7 @@ export function SchedulerView({
             className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
               config.enabled
                 ? "bg-[#eef4f1] text-[#218163] dark:bg-[#218163]/20 dark:text-[#38d49a]"
-                : "bg-[#e7e9ef] text-[#6e7685] dark:bg-[#25283b] dark:text-[#8f96a8]"
+                : "g-track text-[#6e7685] dark:text-[#8f96a8]"
             }`}
           >
             {config.enabled ? "Active" : "Disabled"}
@@ -94,7 +94,7 @@ export function SchedulerView({
           )}
           <button
             onClick={onRunNow}
-            className="px-3 py-1.5 rounded-[6px] ios-glass-button text-[12px] font-medium flex items-center space-x-1.5 text-[#202631] dark:text-white"
+            className="px-3 py-1.5 rounded-control ios-glass-button text-[12px] font-medium flex items-center space-x-1.5 text-[#202631] dark:text-white"
             title="Start processing queued downloads immediately"
           >
             <Play className="w-3 h-3 text-[#6554c0] fill-[#6554c0]" />
@@ -102,7 +102,7 @@ export function SchedulerView({
           </button>
           <button
             onClick={handleSave}
-            className="px-4 py-1.5 rounded-[6px] ios-button-primary text-[12px] font-medium shadow-sm flex items-center space-x-1.5"
+            className="px-4 py-1.5 rounded-control ios-button-primary text-[12px] font-medium shadow-sm flex items-center space-x-1.5"
           >
             <Check className="w-3.5 h-3.5" />
             <span>{t.save}</span>
@@ -114,13 +114,13 @@ export function SchedulerView({
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         <div className="max-w-3xl space-y-5">
           {/* Status & Master Switch Banner */}
-          <div className="p-4 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] shadow-sm flex items-center justify-between">
+          <div className="p-4 g-card rounded-card border border-line shadow-sm flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center ${
                   config.enabled
-                    ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0]"
-                    : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#6e7685]"
+                    ? "g-active text-[#6554c0]"
+                    : "g-field text-[#6e7685]"
                 }`}
               >
                 <Clock className="w-5 h-5" />
@@ -142,13 +142,13 @@ export function SchedulerView({
                 onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-[#e7e9ef] dark:bg-[#2a2d40] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#6554c0]"></div>
+              <div className="w-11 h-6 g-track peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#6554c0]"></div>
             </label>
           </div>
 
           {/* Time Window Card */}
-          <div className="p-5 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-4">
-            <div className="flex items-center justify-between border-b border-[#e7e9ef] dark:border-[#2a2d40] pb-3">
+          <div className="p-5 g-card rounded-card border border-line space-y-4">
+            <div className="flex items-center justify-between border-b border-line pb-3">
               <div>
                 <h4 className="text-[12px] font-bold text-[#202631] dark:text-white">
                   {t.timeWindow}
@@ -165,10 +165,10 @@ export function SchedulerView({
                 <button
                   type="button"
                   onClick={() => setConfig({ ...config, mode: "recurring" })}
-                  className={`px-3 py-1 rounded-[5px] text-[11px] font-medium border transition-colors ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${
                     config.mode === "recurring"
                       ? "bg-[#6554c0] text-white border-[#5a4ab0]"
-                      : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                      : "g-field text-[#202631] dark:text-white border-line"
                   }`}
                 >
                   {t.recurringDaily}
@@ -176,10 +176,10 @@ export function SchedulerView({
                 <button
                   type="button"
                   onClick={() => setConfig({ ...config, mode: "once" })}
-                  className={`px-3 py-1 rounded-[5px] text-[11px] font-medium border transition-colors ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${
                     config.mode === "once"
                       ? "bg-[#6554c0] text-white border-[#5a4ab0]"
-                      : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                      : "g-field text-[#202631] dark:text-white border-line"
                   }`}
                 >
                   {t.oneTime}
@@ -197,7 +197,7 @@ export function SchedulerView({
                   type="time"
                   value={config.startTime}
                   onChange={(e) => setConfig({ ...config, startTime: e.target.value })}
-                  className="w-full bg-[#f7f8fa] dark:bg-[#12131a] border border-[#e7e9ef] dark:border-[#2a2d40] rounded-[6px] px-3 py-2 text-[14px] font-bold text-[#202631] dark:text-white text-center focus:outline-none focus:border-[#6554c0]"
+                  className="w-full g-field border border-line rounded-control px-3 py-2 text-[14px] font-bold text-[#202631] dark:text-white text-center focus:outline-none focus:border-[#6554c0]"
                 />
               </div>
 
@@ -209,7 +209,7 @@ export function SchedulerView({
                   type="time"
                   value={config.stopTime || "06:00"}
                   onChange={(e) => setConfig({ ...config, stopTime: e.target.value || null })}
-                  className="w-full bg-[#f7f8fa] dark:bg-[#12131a] border border-[#e7e9ef] dark:border-[#2a2d40] rounded-[6px] px-3 py-2 text-[14px] font-bold text-[#202631] dark:text-white text-center focus:outline-none focus:border-[#6554c0]"
+                  className="w-full g-field border border-line rounded-control px-3 py-2 text-[14px] font-bold text-[#202631] dark:text-white text-center focus:outline-none focus:border-[#6554c0]"
                 />
               </div>
             </div>
@@ -227,10 +227,10 @@ export function SchedulerView({
                       key={dayName}
                       type="button"
                       onClick={() => toggleDay(idx)}
-                      className={`w-10 h-8 rounded-[6px] text-[11px] font-bold border transition-colors ${
+                      className={`w-10 h-8 rounded-control text-[11px] font-bold border transition-colors ${
                         isDayActive
                           ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-xs"
-                          : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#6e7685] dark:text-[#8f96a8] border-[#e7e9ef] dark:border-[#2a2d40]"
+                          : "g-field text-[#6e7685] dark:text-[#8f96a8] border-line"
                       }`}
                     >
                       {dayName}
@@ -244,7 +244,7 @@ export function SchedulerView({
           {/* Queue Policy & Power Action */}
           <div className="grid grid-cols-2 gap-4">
             {/* Queue Execution Policy */}
-            <div className="p-4 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-3">
+            <div className="p-4 g-card rounded-card border border-line space-y-3">
               <h4 className="text-[12px] font-bold text-[#202631] dark:text-white flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#6554c0]" />
                 {t.queuePolicy}
@@ -289,7 +289,7 @@ export function SchedulerView({
             </div>
 
             {/* Post Completion Action */}
-            <div className="p-4 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-3">
+            <div className="p-4 g-card rounded-card border border-line space-y-3">
               <h4 className="text-[12px] font-bold text-[#202631] dark:text-white flex items-center gap-1.5">
                 <Power className="w-3.5 h-3.5 text-[#6554c0]" />
                 {t.onFinishAction}
@@ -317,7 +317,7 @@ export function SchedulerView({
           </div>
 
           {/* Current Scheduled Queue Card */}
-          <div className="p-5 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-3">
+          <div className="p-5 g-card rounded-card border border-line space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-[12px] font-bold text-[#202631] dark:text-white">
@@ -333,7 +333,7 @@ export function SchedulerView({
             </div>
 
             {pendingTasks.length === 0 ? (
-              <div className="py-8 text-center text-[#6e7685] dark:text-[#8f96a8] text-[11px] bg-[#f7f8fa] dark:bg-[#12131a] rounded-[6px]">
+              <div className="py-8 text-center text-[#6e7685] dark:text-[#8f96a8] text-[11px] g-field rounded-control">
                 {lang === "en"
                   ? "No downloads waiting in queue. Add URLs and choose 'Download Later' to schedule."
                   : "Tidak ada unduhan dalam antrean. Tambahkan URL lalu pilih 'Unduh Nanti' untuk menjadwalkan."}
@@ -343,10 +343,10 @@ export function SchedulerView({
                 {pendingTasks.map((task, idx) => (
                   <div
                     key={task.id}
-                    className="p-2.5 rounded-[6px] bg-[#f7f8fa] dark:bg-[#12131a] border border-[#e7e9ef] dark:border-[#2a2d40] flex items-center justify-between text-[11px]"
+                    className="p-2.5 rounded-control g-field border border-line flex items-center justify-between text-[11px]"
                   >
                     <div className="flex items-center space-x-2.5 overflow-hidden">
-                      <span className="w-5 h-5 rounded-full bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0] dark:text-[#a79be8] font-bold text-[10px] flex items-center justify-center flex-shrink-0">
+                      <span className="w-5 h-5 rounded-full g-active text-[#6554c0] dark:text-[#a79be8] font-bold text-[10px] flex items-center justify-center flex-shrink-0">
                         {idx + 1}
                       </span>
                       <span className="font-semibold text-[#202631] dark:text-white truncate max-w-sm">
@@ -355,7 +355,7 @@ export function SchedulerView({
                     </div>
 
                     <div className="flex items-center space-x-2">
-                      <span className="text-[10px] text-[#6e7685] bg-white dark:bg-[#1a1c29] px-2 py-0.5 rounded border border-[#e7e9ef] dark:border-[#2a2d40]">
+                      <span className="text-[10px] text-[#6e7685] g-card px-2 py-0.5 rounded border border-line">
                         {task.status.toUpperCase()}
                       </span>
                       <button

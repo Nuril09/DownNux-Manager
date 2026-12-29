@@ -117,15 +117,15 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
     <div
       className={
         isStandalone
-          ? "h-screen w-screen bg-[#f7f8fa] dark:bg-[#12131f] flex flex-col overflow-hidden select-none"
-          : "fixed inset-0 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-fade-in"
+          ? "h-screen w-screen ios-glass-canvas flex flex-col overflow-hidden select-none"
+          : "fixed inset-0 g-scrim flex items-center justify-center p-4 z-50 animate-fade-in"
       }
     >
       <div
         className={
           isStandalone
             ? "w-full h-full flex flex-col overflow-hidden"
-            : "bg-white/95 dark:bg-[#181a28]/95 backdrop-blur-2xl border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[14px] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            : "g-dialog rounded-dialog w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]"
         }
       >
         {/* Header */}
@@ -140,12 +140,12 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               (window as any).webkit?.messageHandlers?.windowControl?.postMessage("maximize");
             }
           }}
-          className={`px-5 py-4 border-b border-[#e7e9ef] dark:border-[#2a2c3d] flex items-center justify-between flex-shrink-0 bg-white/40 dark:bg-[#151724]/60 ${
+          className={`px-5 py-4 border-b border-line flex items-center justify-between flex-shrink-0 ${
             isStandalone ? "cursor-move" : ""
           }`}
         >
           <div className="flex items-center space-x-3 min-w-0">
-            <div className={`w-8 h-8 rounded-[8px] flex items-center justify-center flex-shrink-0 text-white ${
+            <div className={`w-8 h-8 rounded-card flex items-center justify-center flex-shrink-0 text-white ${
               task.isTorrent ? "bg-gradient-to-tr from-[#7c3aed] to-[#a855f7]" : "bg-[#6554c0]"
             }`}>
               {task.isTorrent ? <Magnet className="w-4 h-4" /> : <Download className="w-4 h-4" />}
@@ -180,7 +180,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                     (window as any).webkit?.messageHandlers?.downnux?.postMessage(`openFile:${targetFile}`);
                   } catch {}
                 }}
-                className="h-[30px] px-3 rounded-[6px] ios-button-primary text-white text-[11px] font-semibold flex items-center space-x-1.5 shadow-sm"
+                className="h-[30px] px-3 rounded-control ios-button-primary text-white text-[11px] font-semibold flex items-center space-x-1.5 shadow-sm"
                 title={lang === "en" ? "Open Downloaded File" : "Buka File Unduhan"}
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
@@ -191,7 +191,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
             {task.status === "downloading" ? (
               <button
                 onClick={() => onAction("task.pause", { id: task.id })}
-                className="h-[30px] px-2.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1"
+                className="h-[30px] px-2.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1"
                 title={lang === "en" ? "Pause Download" : "Jeda Unduhan"}
               >
                 <Pause className="w-3.5 h-3.5 text-[#ac8433] dark:text-[#fbbf24]" />
@@ -200,7 +200,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
             ) : task.status === "paused" || task.status === "failed" ? (
               <button
                 onClick={() => onAction("task.resume", { id: task.id })}
-                className="h-[30px] px-2.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1"
+                className="h-[30px] px-2.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1"
                 title={lang === "en" ? "Resume Download" : "Lanjutkan Unduhan"}
               >
                 <Play className="w-3.5 h-3.5 text-[#218163] dark:text-[#38d49a]" />
@@ -215,7 +215,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   (window as any).webkit?.messageHandlers?.windowControl?.postMessage(`openFolder:${task.dir || ""}`);
                 } catch {}
               }}
-              className="h-[30px] px-2.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1"
+              className="h-[30px] px-2.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1"
               title={lang === "en" ? "Open Containing Folder" : "Buka Folder Lokasi"}
             >
               <FolderOpen className="w-3.5 h-3.5 text-[#6554c0] dark:text-[#a79be8]" />
@@ -229,7 +229,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                     (window as any).webkit?.messageHandlers?.windowControl?.postMessage("minimize");
                   } catch {}
                 }}
-                className="w-7 h-7 rounded-[6px] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
+                className="w-7 h-7 rounded-control hover-glass flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
                 title={lang === "en" ? "Minimize" : "Kecilkan"}
               >
                 <Minus className="w-3.5 h-3.5" />
@@ -238,10 +238,10 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
 
             <button
               onClick={onClose}
-              className={`w-7 h-7 rounded-[6px] flex items-center justify-center transition-colors ${
+              className={`w-7 h-7 rounded-control flex items-center justify-center transition-colors ${
                 isStandalone
                   ? "hover:bg-[#e81123] hover:text-white text-[#6e7685] dark:text-[#9ea4b5]"
-                  : "hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] text-[#6e7685] hover:text-[#202631] dark:hover:text-white ml-1"
+                  : "hover-glass text-[#6e7685] hover:text-[#202631] dark:hover:text-white ml-1"
               }`}
               title={lang === "en" ? "Close" : "Tutup"}
             >
@@ -257,7 +257,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
         )}
 
         {/* Big Progres & Speed Metrics */}
-        <div className="px-5 py-3.5 bg-[#f7f8fa]/60 dark:bg-[#12131b]/60 border-b border-[#e7e9ef] dark:border-[#2a2c3d] flex-shrink-0">
+        <div className="px-5 py-3.5 g-field border-b border-line flex-shrink-0">
           {/* Main Progress Bar */}
           <div className="flex items-center justify-between text-[11px] mb-1.5 font-medium">
             <span className="text-[#6e7685] dark:text-[#9ea4b5] font-semibold flex items-center gap-1.5">
@@ -267,7 +267,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
             <span className="font-bold text-[13px] text-[#202631] dark:text-white">{pct.toFixed(1)}%</span>
           </div>
 
-          <div className="h-[24px] bg-[#e7e9ef] dark:bg-[#252838] rounded-[6px] overflow-hidden relative border border-[#d8dce6] dark:border-[#32364a] shadow-inner">
+          <div className="h-[24px] g-track rounded-control overflow-hidden relative border border-line shadow-inner">
             <div
               className={`h-full transition-all duration-300 relative ${
                 task.status === "completed"
@@ -280,16 +280,11 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                 <div className="absolute inset-0 bg-white/20 animate-pulse" />
               )}
             </div>
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <span className="text-[11px] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                {pct.toFixed(1)}% {task.status === "completed" ? (lang === "en" ? "• Completed" : "• Selesai") : ""}
-              </span>
-            </div>
           </div>
 
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-4 gap-3 mt-3 pt-3 border-t border-[#e7e9ef]/60 dark:border-[#2a2c3d]/60 text-center">
-            <div className="p-2 rounded-[8px] bg-white/70 dark:bg-[#1a1c29]/70 border border-[#e7e9ef] dark:border-[#2a2c3d]">
+          <div className="grid grid-cols-4 gap-3 mt-3 pt-3 border-t border-line text-center">
+            <div className="p-2 rounded-card g-card border border-line">
               <span className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase block">
                 {lang === "en" ? "CURRENT SPEED" : "KECEPATAN KINI"}
               </span>
@@ -298,7 +293,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               </span>
             </div>
 
-            <div className="p-2 rounded-[8px] bg-white/70 dark:bg-[#1a1c29]/70 border border-[#e7e9ef] dark:border-[#2a2c3d]">
+            <div className="p-2 rounded-card g-card border border-line">
               <span className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase block">
                 {lang === "en" ? "TIME REMAINING" : "SISA WAKTU"}
               </span>
@@ -307,7 +302,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               </span>
             </div>
 
-            <div className="p-2 rounded-[8px] bg-white/70 dark:bg-[#1a1c29]/70 border border-[#e7e9ef] dark:border-[#2a2c3d]">
+            <div className="p-2 rounded-card g-card border border-line">
               <span className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase block">
                 {lang === "en" ? "CONNECTIONS" : "KONEKSI AKTIF"}
               </span>
@@ -317,7 +312,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               </span>
             </div>
 
-            <div className="p-2 rounded-[8px] bg-white/70 dark:bg-[#1a1c29]/70 border border-[#e7e9ef] dark:border-[#2a2c3d]">
+            <div className="p-2 rounded-card g-card border border-line">
               <span className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase block">
                 {lang === "en" ? "PEAK SPEED" : "PUNCAK KECEPATAN"}
               </span>
@@ -329,7 +324,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
         </div>
 
         {/* Tab Navigation */}
-        <div className="px-5 pt-3 border-b border-[#e7e9ef] dark:border-[#2a2c3d] flex items-center space-x-2 bg-white/30 dark:bg-[#161826]/40 flex-shrink-0">
+        <div className="px-5 pt-3 border-b border-line flex items-center space-x-2 flex-shrink-0">
           <button
             onClick={() => setActiveTab("segments")}
             className={`pb-2.5 px-3 text-[11px] font-semibold flex items-center space-x-1.5 border-b-2 transition-all ${
@@ -391,7 +386,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                 </div>
 
                 {/* 32 Micro-Segment Blocks Visualizer */}
-                <div className="p-3.5 bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[10px]">
+                <div className="p-3.5 g-field border border-line rounded-card">
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(16, minmax(0, 1fr))", gap: "5px" }}>
                     {Array.from({ length: totalSegments }).map((_, idx) => {
                       const isComplete = idx < completedSegments || task.status === "completed";
@@ -409,7 +404,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                               ? "bg-gradient-to-t from-[#6554c0] to-[#8b7ce0] border-[#5a4ab0] shadow-xs"
                               : isActive
                               ? "bg-gradient-to-r from-[#218163] to-[#38d49a] border-[#1b6b52] animate-pulse"
-                              : "bg-[#eceaf4] dark:bg-[#1f2233] border-[#dedbe9] dark:border-[#2b2e42]"
+                              : "g-track border-line"
                           }`}
                           title={`Segment #${idx + 1}: ${isComplete ? "Completed" : isActive ? "Writing (Active)" : "Pending"}`}
                         >
@@ -421,7 +416,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between mt-3 text-[10px] text-[#6e7685] dark:text-[#9ea4b5] border-t border-[#e7e9ef] dark:border-[#2a2c3d] pt-2">
+                  <div className="flex items-center justify-between mt-3 text-[10px] text-[#6e7685] dark:text-[#9ea4b5] border-t border-line pt-2">
                     <div className="flex items-center space-x-3">
                       <span className="flex items-center gap-1">
                         <span className="w-2.5 h-2.5 rounded-[2px] bg-[#6554c0] inline-block" />
@@ -432,7 +427,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                         {lang === "en" ? "Active Stream" : "Stream Aktif"}
                       </span>
                       <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-[2px] bg-[#eceaf4] dark:bg-[#1f2233] border border-current inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-[2px] g-track border border-current inline-block" />
                         {lang === "en" ? "Pending" : "Menunggu"}
                       </span>
                     </div>
@@ -446,9 +441,9 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                 <h4 className="text-[11px] font-semibold text-[#202631] dark:text-white uppercase tracking-wider mb-2">
                   {lang === "en" ? "Active Connection Threads" : "Thread Koneksi Aktif"}
                 </h4>
-                <div className="border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[8px] overflow-hidden text-[11px]">
+                <div className="border border-line rounded-card overflow-hidden text-[11px]">
                   <table className="w-full text-left">
-                    <thead className="bg-[#f7f8fa] dark:bg-[#161826] text-[#6e7685] dark:text-[#9ea4b5] border-b border-[#e7e9ef] dark:border-[#2a2c3d]">
+                    <thead className="g-head text-[#6e7685] dark:text-[#9ea4b5] border-b border-line">
                       <tr>
                         <th className="py-2 px-3 font-semibold">{lang === "en" ? "Thread" : "Thread"}</th>
                         <th className="py-2 px-3 font-semibold">{lang === "en" ? "Status" : "Status"}</th>
@@ -456,14 +451,14 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                         <th className="py-2 px-3 font-semibold text-right">{lang === "en" ? "Estimated Speed" : "Estimasi Speed"}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e7e9ef] dark:divide-[#2a2c3d]">
+                    <tbody className="divide-y divide-line">
                       {Array.from({ length: task.connections || 8 }).map((_, idx) => {
                         const isThreadActive = task.status === "downloading" && idx < (task.activeConnections || 1);
                         const isDone = task.status === "completed";
                         const threadSpeed = isThreadActive ? (task.speed / (task.activeConnections || 1)) : 0;
 
                         return (
-                          <tr key={idx} className="hover:bg-white/40 dark:hover:bg-[#1a1c29]/50">
+                          <tr key={idx} className="hover-glass">
                             <td className="py-2 px-3 font-mono font-bold text-[#6554c0] dark:text-[#a79be8]">
                               #{String(idx + 1).padStart(2, "0")}
                             </td>
@@ -528,7 +523,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               </div>
 
               {/* Dynamic SVG Waveform Chart */}
-              <div className="p-4 bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[10px] relative">
+              <div className="p-4 g-field border border-line rounded-card relative">
                 <div className="w-full h-[140px] relative">
                   <svg
                     preserveAspectRatio="none"
@@ -558,7 +553,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   </svg>
                 </div>
 
-                <div className="flex justify-between items-center text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-2 pt-2 border-t border-[#e7e9ef] dark:border-[#2a2c3d]">
+                <div className="flex justify-between items-center text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-2 pt-2 border-t border-line">
                   <span>{lang === "en" ? "40s ago" : "40 d lalu"}</span>
                   <span>{lang === "en" ? "Current Speed:" : "Kecepatan Kini:"} {fmtBytes(task.speed)}/s</span>
                   <span>{lang === "en" ? "Now" : "Sekarang"}</span>
@@ -570,7 +565,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
           {/* TAB 3: BITTORRENT SWARM DETAILS */}
           {activeTab === "torrent" && task.isTorrent && (
             <div className="space-y-4">
-              <div className="p-3.5 bg-gradient-to-r from-[#7c3aed]/10 via-[#a855f7]/5 to-transparent border border-[#7c3aed]/25 rounded-[10px] flex items-center space-x-3">
+              <div className="p-3.5 bg-gradient-to-r from-[#7c3aed]/10 via-[#a855f7]/5 to-transparent border border-[#7c3aed]/25 rounded-card flex items-center space-x-3">
                 <Magnet className="w-5 h-5 text-[#a855f7] flex-shrink-0" />
                 <div>
                   <h4 className="text-[12px] font-semibold text-[#202631] dark:text-white">
@@ -585,7 +580,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-[8px] bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d]">
+                <div className="p-3 rounded-card g-field border border-line">
                   <span className="text-[10px] font-medium text-[#6e7685] dark:text-[#9ea4b5] flex items-center gap-1">
                     <Radio className="w-3.5 h-3.5 text-[#38d49a]" /> {lang === "en" ? "Seeders / Peers" : "Seeder & Peer"}
                   </span>
@@ -594,7 +589,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   </span>
                 </div>
 
-                <div className="p-3 rounded-[8px] bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d]">
+                <div className="p-3 rounded-card g-field border border-line">
                   <span className="text-[10px] font-medium text-[#6e7685] dark:text-[#9ea4b5] flex items-center gap-1">
                     <ArrowUp className="w-3.5 h-3.5 text-[#a855f7]" /> {lang === "en" ? "Upload Rate" : "Kecepatan Upload"}
                   </span>
@@ -603,7 +598,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   </span>
                 </div>
 
-                <div className="p-3 rounded-[8px] bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d]">
+                <div className="p-3 rounded-card g-field border border-line">
                   <span className="text-[10px] font-medium text-[#6e7685] dark:text-[#9ea4b5]">
                     {lang === "en" ? "Total Uploaded" : "Total Ter-upload"}
                   </span>
@@ -612,7 +607,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   </span>
                 </div>
 
-                <div className="p-3 rounded-[8px] bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d]">
+                <div className="p-3 rounded-card g-field border border-line">
                   <span className="text-[10px] font-medium text-[#6e7685] dark:text-[#9ea4b5]">
                     {lang === "en" ? "Torrent Pieces" : "Potongan Piece"}
                   </span>
@@ -628,7 +623,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   <span className="text-[10px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase block mb-1.5">
                     {lang === "en" ? "Piece Bitfield Verification" : "Verifikasi Bitfield Potongan"}
                   </span>
-                  <div className="p-2.5 bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[6px] font-mono text-[9px] text-[#6554c0] dark:text-[#a79be8] break-all leading-tight max-h-[60px] overflow-y-auto">
+                  <div className="p-2.5 g-field border border-line rounded-control font-mono text-[9px] text-[#6554c0] dark:text-[#a79be8] break-all leading-tight max-h-[60px] overflow-y-auto">
                     {task.bitfield}
                   </div>
                 </div>
@@ -638,13 +633,13 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-[#e7e9ef] dark:border-[#2a2c3d] bg-white/40 dark:bg-[#151724]/60 flex items-center justify-between text-[11px] flex-shrink-0">
+        <div className="px-5 py-3 border-t border-line flex items-center justify-between text-[11px] flex-shrink-0">
           <span className="text-[#6e7685] dark:text-[#9ea4b5] truncate max-w-sm">
             {lang === "en" ? "Location:" : "Lokasi:"} {task.dir || "~/Downloads"}
           </span>
           <button
             onClick={onClose}
-            className="h-[32px] px-4 rounded-[6px] bg-[#6554c0] hover:bg-[#5a4ab0] text-white font-medium"
+            className="h-[32px] px-4 rounded-control bg-[#6554c0] hover:bg-[#5a4ab0] text-white font-medium"
           >
             {isStandalone
               ? (lang === "en" ? "Close Window" : "Tutup Jendela")

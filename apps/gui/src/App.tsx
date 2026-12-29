@@ -1008,13 +1008,13 @@ export function App() {
       ? (lang === "en" ? "This download is no longer in the list." : "Unduhan ini sudah tidak ada di daftar.")
       : daemonError || (lang === "en" ? "Connecting to download stream..." : "Menghubungkan ke aliran unduhan...");
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#f7f8fa] dark:bg-[#12131f] text-[#202631] dark:text-white p-6 select-none">
+      <div className="h-screen w-screen flex flex-col items-center justify-center ios-glass-canvas text-[#202631] dark:text-white p-6 select-none">
         {!tasksLoaded && <Loader2 className="w-8 h-8 text-[#6554c0] animate-spin mb-3" />}
         <p role="status" className="text-[13px] font-semibold text-center">{message}</p>
         <span className="text-[11px] text-[#6e7685] dark:text-[#888e9e] mt-1 font-mono">Task ID: {standaloneInspectId}</span>
         <button
           onClick={closeCurrentWindow}
-          className="mt-6 px-4 py-1.5 rounded-[6px] ios-glass-button text-[11px]"
+          className="mt-6 px-4 py-1.5 rounded-control ios-glass-button text-[11px]"
         >
           {lang === "en" ? "Close" : "Tutup"}
         </button>
@@ -1037,24 +1037,24 @@ export function App() {
       )}
 
       {/* WINDOW CONTAINER: Frameless native window with Figma titlebar */}
-      <div className="ios-glass-window flex flex-col flex-1 overflow-hidden relative">
+      <div className="flex flex-col flex-1 overflow-hidden relative">
 
         {/* 1. BILAH JUDUL (Exact Figma node 2:3, h: 48px, bg: #f7f8fa) */}
         <header
           onMouseDown={handleHeaderMouseDown}
           onDoubleClick={handleHeaderDoubleClick}
-          className="h-[48px] ios-glass-bar border-b border-[#e7e9ef] dark:border-[#2a2c3d] flex items-center justify-between px-4 relative z-30 flex-shrink-0 cursor-default select-none"
+          className="h-[48px] flex items-center justify-between px-5 relative z-30 flex-shrink-0 cursor-default select-none"
         >
           <div className="flex items-center space-x-3">
             {/* Custom Icon user dengan container rounded 6px ungu #6554c0 */}
-            <div className="w-6 h-6 rounded-[6px] bg-[#6554c0] flex items-center justify-center p-0.5 shadow-sm shadow-[#6554c0]/30 overflow-hidden pointer-events-none">
+            <div className="w-6 h-6 rounded-control bg-[#6554c0] flex items-center justify-center p-0.5 shadow-sm shadow-[#6554c0]/30 overflow-hidden pointer-events-none">
               <img src="/app-icon.png" alt="DownNux" className="w-full h-full object-contain" />
             </div>
             <span className="font-bold text-[12px] text-[#202631] dark:text-white tracking-tight pointer-events-none">DownNux Manager</span>
             <button
               type="button"
               onClick={() => handleCheckUpdates(true)}
-              className="text-[10px] font-bold text-[#6554c0] bg-[#edeaf9] dark:bg-[#6554c0]/20 dark:text-[#a79be8] px-2 py-0.5 rounded-full border border-[#d8d2f5] dark:border-[#4d4287] tracking-wide shadow-xs hover:border-[#6554c0] hover:scale-105 transition-all cursor-pointer flex items-center space-x-1"
+              className="text-[10px] font-bold text-[#6554c0] g-active dark:text-[#a79be8] px-2 py-0.5 rounded-full border border-[#d8d2f5] dark:border-[#4d4287] tracking-wide shadow-xs hover:border-[#6554c0] hover:scale-105 transition-all cursor-pointer flex items-center space-x-1"
               title={lang === "en" ? "Click to check for updates" : "Klik untuk periksa pembaruan"}
             >
               <span>BETA 0.0.8</span>
@@ -1073,7 +1073,7 @@ export function App() {
           <div className="flex items-center space-x-3">
             <button
               onClick={toggleLanguage}
-              className="flex items-center space-x-1 px-2.5 py-1 text-[11px] font-medium rounded-[6px] border border-[#e7e9ef] dark:border-[#2a2c3d] bg-white dark:bg-[#1a1c29] text-[#6e7685] dark:text-[#9ea4b5] hover:text-[#202631] dark:hover:text-white hover:border-[#d0d3de] transition-colors"
+              className="flex items-center space-x-1 px-2.5 py-1 text-[11px] font-medium rounded-control border border-line g-card text-[#6e7685] dark:text-[#9ea4b5] hover:text-[#202631] dark:hover:text-white hover:border-[#d0d3de] transition-colors"
               title={lang === "en" ? "Change Language" : "Ganti Bahasa"}
             >
               <Languages className="w-3.5 h-3.5 text-[#6554c0]" />
@@ -1082,27 +1082,27 @@ export function App() {
 
             {hasCustomWindowBridge && (
               <>
-                <div className="h-4 w-[1px] bg-[#e7e9ef] dark:bg-[#2a2c3d]" />
+                <div className="h-4 w-[1px] g-track" />
 
                 {/* Window Controls matching exact Figma nodes 2:19, 2:21, 2:23 */}
                 <div className="flex items-center space-x-1 text-[#6e7685] dark:text-[#9ea4b5]">
                   <button
                     onClick={handleMinimize}
-                    className="w-7 h-7 rounded-[5px] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] flex items-center justify-center transition-colors text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
+                    className="w-7 h-7 rounded-full hover-glass flex items-center justify-center transition-colors text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
                     title={lang === "en" ? "Minimize" : "Kecilkan"}
                   >
                     <Minus className="w-4 h-4 stroke-[2]" />
                   </button>
                   <button
                     onClick={handleMaximize}
-                    className="w-7 h-7 rounded-[5px] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] flex items-center justify-center transition-colors text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
+                    className="w-7 h-7 rounded-full hover-glass flex items-center justify-center transition-colors text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
                     title={lang === "en" ? "Maximize" : "Besarkan"}
                   >
                     <Square className="w-3.5 h-3.5 stroke-[1.8]" />
                   </button>
                   <button
                     onClick={handleClose}
-                    className="w-7 h-7 rounded-[5px] hover:bg-[#e81123] hover:text-white flex items-center justify-center transition-colors text-[#6e7685] dark:text-[#9ea4b5]"
+                    className="w-7 h-7 rounded-full hover:bg-[#e81123] hover:text-white flex items-center justify-center transition-colors text-[#6e7685] dark:text-[#9ea4b5]"
                     title={lang === "en" ? "Close" : "Tutup"}
                   >
                     <X className="w-4 h-4 stroke-[2]" />
@@ -1117,7 +1117,7 @@ export function App() {
         <div className="flex flex-1 overflow-hidden">
 
           {/* NAVIGASI (Sidebar Figma w: 216px, bg: #f7f8fa) */}
-          <aside className="w-[216px] ios-glass-sidebar border-r border-[#e7e9ef] flex flex-col justify-between p-3 flex-shrink-0 z-20">
+          <aside className="w-[224px] g-pane m-3 mt-0 mr-0 flex flex-col justify-between p-3 flex-shrink-0 z-20">
             <div className="space-y-4 overflow-y-auto pr-1">
               {/* PUSTAKA / LIBRARY */}
               <div>
@@ -1168,9 +1168,9 @@ export function App() {
                           setActiveCategory(null);
                           setActiveView("downloads");
                         }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-[12px] transition-all ${active && activeView === "downloads"
-                            ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0] dark:text-[#a79be8] font-semibold"
-                            : "text-[#202631] dark:text-[#e2e4ea] hover:bg-[#edeaf9]/40 dark:hover:bg-[#25283b] hover:text-[#6554c0]"
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-full text-[12px] transition-all ${active && activeView === "downloads"
+                            ? "g-active text-[#6554c0] dark:text-[#a79be8] font-semibold"
+                            : "text-[#202631] dark:text-[#e2e4ea] hover-glass hover:text-[#6554c0]"
                           }`}
                       >
                         <div className="flex items-center space-x-2">
@@ -1211,9 +1211,9 @@ export function App() {
                           setActiveCategory(cat.id);
                           setActiveView("downloads");
                         }}
-                        className={`w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-[6px] text-[12px] transition-all ${active
-                            ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0] dark:text-[#a79be8] font-semibold"
-                            : "text-[#6e7685] hover:bg-[#edeaf9]/40 dark:hover:bg-[#25283b] hover:text-[#202631] dark:hover:text-white"
+                        className={`w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-full text-[12px] transition-all ${active
+                            ? "g-active text-[#6554c0] dark:text-[#a79be8] font-semibold"
+                            : "text-[#6e7685] hover-glass hover:text-[#202631] dark:hover:text-white"
                           }`}
                       >
                         <Icon className="w-4 h-4 text-[#6e7685]" />
@@ -1225,14 +1225,14 @@ export function App() {
               </div>
 
               {/* Pemisah menu */}
-              <div className="h-px bg-[#e7e9ef] dark:bg-[#2a2c3d] my-2" />
+              <div className="h-px g-track my-2" />
 
               <div className="space-y-0.5">
                 <button
                   onClick={() => setActiveView("scheduler")}
-                  className={`w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-[6px] text-[12px] transition-colors ${activeView === "scheduler"
-                      ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0] dark:text-[#a79be8] font-semibold"
-                      : "text-[#202631] dark:text-[#e2e4ea] hover:bg-[#edeaf9]/40 dark:hover:bg-[#25283b]"
+                  className={`w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-full text-[12px] transition-colors ${activeView === "scheduler"
+                      ? "g-active text-[#6554c0] dark:text-[#a79be8] font-semibold"
+                      : "text-[#202631] dark:text-[#e2e4ea] hover-glass"
                     }`}
                 >
                   <Clock className={`w-4 h-4 ${activeView === "scheduler" ? "text-[#6554c0] dark:text-[#a79be8]" : "text-[#6e7685]"}`} />
@@ -1240,9 +1240,9 @@ export function App() {
                 </button>
                 <button
                   onClick={() => setActiveView("settings")}
-                  className={`w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-[6px] text-[12px] transition-colors ${activeView === "settings"
-                      ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0] dark:text-[#a79be8] font-semibold"
-                      : "text-[#202631] dark:text-[#e2e4ea] hover:bg-[#edeaf9]/40 dark:hover:bg-[#25283b]"
+                  className={`w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-full text-[12px] transition-colors ${activeView === "settings"
+                      ? "g-active text-[#6554c0] dark:text-[#a79be8] font-semibold"
+                      : "text-[#202631] dark:text-[#e2e4ea] hover-glass"
                     }`}
                 >
                   <SettingsIcon className={`w-4 h-4 ${activeView === "settings" ? "text-[#6554c0] dark:text-[#a79be8]" : "text-[#6e7685]"}`} />
@@ -1251,7 +1251,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => handleCheckUpdates(true)}
-                  className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-[6px] text-[12px] transition-colors text-[#202631] dark:text-[#e2e4ea] hover:bg-[#edeaf9]/40 dark:hover:bg-[#25283b]"
+                  className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-full text-[12px] transition-colors text-[#202631] dark:text-[#e2e4ea] hover-glass"
                 >
                   <RefreshCw className="w-4 h-4 text-[#6e7685]" />
                   <span>{t.checkForUpdates}</span>
@@ -1263,7 +1263,7 @@ export function App() {
             </div>
 
             {/* Koneksi browser (Exact Figma node 2:90: bg: #eef4f1, text: #218163) */}
-            <div className="bg-[#eef4f1] dark:bg-[#162720]/80 p-3 rounded-[8px] border border-[#d6e7dc]/70 dark:border-[#224738] mt-2">
+            <div className="bg-[#eef4f1] dark:bg-[#162720]/80 p-3 rounded-card border border-[#d6e7dc]/70 dark:border-[#224738] mt-2">
               <p className="font-medium text-[11px] text-[#218163] dark:text-[#4ade80] flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#218163] dark:bg-[#4ade80] inline-block animate-pulse" />
                 {lang === "en" ? "Browser Connected" : "Browser terhubung"}
@@ -1294,7 +1294,7 @@ export function App() {
               onResumeTask={(id) => executeAction("task.resume", { id })}
             />
           ) : (
-            <main className="flex-1 flex flex-col overflow-hidden bg-white/70 dark:bg-[#13141f]/75 backdrop-blur-xl">
+            <main className="flex-1 flex flex-col overflow-hidden g-pane m-3 mt-0">
               {/* Header Area Kerja: Judul, Subtitle, Search */}
               <div className="p-6 pb-3 space-y-4 flex-shrink-0">
                 <div className="flex items-start justify-between">
@@ -1310,7 +1310,7 @@ export function App() {
                   </div>
 
                   {/* Pencarian (Figma w: 308px, h: 36px, bg: #f7f8fa) */}
-                  <div className="relative w-[308px] h-[36px] bg-[#f7f8fa] dark:bg-[#1a1c29] rounded-[6px] border border-[#e7e9ef] dark:border-[#2a2c3d] flex items-center px-3 shadow-inner">
+                  <div className="relative w-[308px] h-[36px] g-field rounded-control border border-line flex items-center px-3 shadow-inner">
                     <Search className="w-4 h-4 text-[#6e7685] dark:text-[#a0a6b8] mr-2" />
                     <input
                       type="text"
@@ -1319,18 +1319,18 @@ export function App() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="bg-transparent border-none text-[12px] text-[#202631] dark:text-white placeholder-[#6e7685] dark:placeholder-[#6e7487] focus:outline-none w-full"
                     />
-                    <span className="text-[10px] text-[#6e7685] dark:text-[#888e9e] font-mono ml-1">Ctrl K</span>
+                    <span className="text-[10px] text-[#6e7685] dark:text-[#888e9e] font-mono ml-1 whitespace-nowrap">Ctrl K</span>
                   </div>
                 </div>
 
                 {/* Toolbar Tombol (Exact Figma: Tambah URL bg #6554c0, yang lain ios-glass-button border #e7e9ef) */}
-                <div className="flex items-center space-x-2 pt-1 overflow-x-auto">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     onClick={() => {
                       setAddError(null);
                       setIsAddOpen(true);
                     }}
-                    className="h-[36px] px-4 rounded-[6px] ios-button-primary text-[12px] font-medium flex items-center space-x-2 shadow-sm flex-shrink-0"
+                    className="h-[36px] px-4 rounded-control ios-button-primary text-[12px] font-medium flex items-center space-x-2 shadow-sm flex-shrink-0"
                   >
                     <Plus className="w-4 h-4 text-white" />
                     <span>{t.addUrl}</span>
@@ -1341,7 +1341,7 @@ export function App() {
                     onClick={() => {
                       torrentFileInputRef.current?.click();
                     }}
-                    className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 hover:border-[#6554c0]/60 flex-shrink-0"
+                    className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 hover:border-[#6554c0]/60 flex-shrink-0"
                     title={lang === "en" ? "Import and download .torrent file from computer" : "Impor dan download file .torrent dari komputer"}
                   >
                     <Magnet className="w-4 h-4 text-[#6554c0] dark:text-[#a79be8]" />
@@ -1356,7 +1356,7 @@ export function App() {
                         openStandaloneInspector(selectedTask.id);
                       }
                     }}
-                    className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
+                    className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
                   >
                     <Play className="w-4 h-4 text-[#202631] dark:text-[#d1d5e0]" />
                     <span>{t.resume}</span>
@@ -1365,7 +1365,7 @@ export function App() {
                   <button
                     disabled={!selectedTask || selectedTask.status !== "downloading"}
                     onClick={() => selectedTask && executeAction("task.pause", { id: selectedTask.id })}
-                    className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
+                    className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
                   >
                     <Pause className="w-4 h-4 text-[#202631] dark:text-[#d1d5e0]" />
                     <span>{t.pause}</span>
@@ -1374,7 +1374,7 @@ export function App() {
                   <button
                     disabled={!selectedTask || selectedTask.status === "completed"}
                     onClick={() => selectedTask && executeAction("task.cancel", { id: selectedTask.id })}
-                    className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
+                    className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
                   >
                     <XCircle className="w-4 h-4 text-[#202631] dark:text-[#d1d5e0]" />
                     <span>{t.cancel}</span>
@@ -1383,7 +1383,7 @@ export function App() {
                   <button
                     disabled={!selectedTask}
                     onClick={() => selectedTask && executeAction("task.remove", { id: selectedTask.id, deleteFile: false })}
-                    className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
+                    className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 disabled:opacity-40 flex-shrink-0"
                   >
                     <Trash2 className="w-4 h-4 text-[#202631] dark:text-[#d1d5e0]" />
                     <span>{t.delete}</span>
@@ -1391,7 +1391,7 @@ export function App() {
 
                   <button
                     onClick={() => executeAction("task.pauseAll")}
-                    className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 flex-shrink-0"
+                    className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 flex-shrink-0"
                   >
                     <PauseCircle className="w-4 h-4 text-[#202631] dark:text-[#d1d5e0]" />
                     <span>{t.pauseAll}</span>
@@ -1399,30 +1399,26 @@ export function App() {
 
                   <div className="flex-1" />
 
-                  <button className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 flex-shrink-0">
+                  <button className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 flex-shrink-0">
                     <Clock className="w-4 h-4 text-[#6e7685] dark:text-[#a0a6b8]" />
                     <span>{lang === "en" ? "Recent" : "Terbaru"}</span>
                   </button>
                 </div>
 
                 {/* Filter Tabs (Exact Figma: "All" with indicator line #6554c0, "Active", "Completed") */}
-                <div className="flex items-center justify-between pt-2 border-b border-[#e7e9ef] dark:border-[#2a2c3d]">
-                  <div className="flex items-center space-x-6">
+                <div className="flex items-center justify-between pt-1">
+                  <div className="g-segment">
                     <button
                       onClick={() => setActiveFilter("all")}
-                      className={`pb-2 text-[12px] relative transition-colors ${activeFilter === "all" ? "text-[#6554c0] dark:text-[#a79be8] font-semibold" : "text-[#6e7685] hover:text-[#202631] dark:text-[#9ea4b5] dark:hover:text-white"
+                      className={`px-3.5 py-1 text-[12px] rounded-full transition-colors ${activeFilter === "all" ? "g-segment-on " + "text-[#6554c0] dark:text-[#a79be8] font-semibold" : "text-[#6e7685] hover:text-[#202631] dark:text-[#9ea4b5] dark:hover:text-white"
                         }`}
                     >
                       {lang === "en" ? "All" : "Semua"}
                       <span className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5] font-normal ml-1.5">{tasks.length}</span>
-                      {activeFilter === "all" && (
-                        <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6554c0] dark:bg-[#a79be8]" />
-                      )}
                     </button>
                     <button
                       onClick={() => setActiveFilter("downloading")}
-                      className={`pb-2 text-[12px] relative transition-colors ${activeFilter === "downloading"
-                        ? "text-[#6554c0] dark:text-[#a79be8] font-semibold"
+                      className={`px-3.5 py-1 text-[12px] rounded-full transition-colors ${activeFilter === "downloading" ? "g-segment-on " + "text-[#6554c0] dark:text-[#a79be8] font-semibold"
                         : "text-[#6e7685] hover:text-[#202631] dark:text-[#9ea4b5] dark:hover:text-white"
                         }`}
                     >
@@ -1430,14 +1426,10 @@ export function App() {
                       <span className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5] font-normal ml-1.5">
                         {tasks.filter((t) => t.status === "downloading" || t.status === "retrying" || t.status === "paused").length}
                       </span>
-                      {activeFilter === "downloading" && (
-                        <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6554c0] dark:bg-[#a79be8]" />
-                      )}
                     </button>
                     <button
                       onClick={() => setActiveFilter("completed")}
-                      className={`pb-2 text-[12px] relative transition-colors ${activeFilter === "completed"
-                        ? "text-[#6554c0] dark:text-[#a79be8] font-semibold"
+                      className={`px-3.5 py-1 text-[12px] rounded-full transition-colors ${activeFilter === "completed" ? "g-segment-on " + "text-[#6554c0] dark:text-[#a79be8] font-semibold"
                         : "text-[#6e7685] hover:text-[#202631] dark:text-[#9ea4b5] dark:hover:text-white"
                         }`}
                     >
@@ -1445,9 +1437,6 @@ export function App() {
                       <span className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5] font-normal ml-1.5">
                         {tasks.filter((t) => t.status === "completed").length}
                       </span>
-                      {activeFilter === "completed" && (
-                        <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6554c0] dark:bg-[#a79be8]" />
-                      )}
                     </button>
                   </div>
                   <span className="text-[11px] text-[#6e7685] dark:text-[#9ea4b5]">
@@ -1458,20 +1447,20 @@ export function App() {
 
               {/* TABEL DAFTAR UNDUHAN */}
               <div className="flex-1 overflow-y-auto px-6 pb-4">
-                <div className="border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[6px] ios-glass-card min-h-[300px] relative">
-                  <table className="w-full text-left border-collapse text-[11px]">
+                <div className="border border-line rounded-control ios-glass-card min-h-[300px] relative">
+                  <table className="w-full table-fixed text-left border-collapse text-[11px]">
                     <thead>
-                      <tr className="bg-[#f7f8fa] dark:bg-[#181a28] text-[#6e7685] dark:text-[#9ea4b5] font-medium border-b border-[#e7e9ef] dark:border-[#2a2c3d] text-[10px]">
-                        <th className="py-2.5 px-4 w-80">{t.filename}</th>
-                        <th className="py-2.5 px-3 w-28">{t.size}</th>
-                        <th className="py-2.5 px-3 w-40">{t.status} / {t.progress}</th>
-                        <th className="py-2.5 px-3 w-28">{t.speed}</th>
-                        <th className="py-2.5 px-3 w-24">{t.eta}</th>
-                        <th className="py-2.5 px-3 w-32">{t.added}</th>
-                        <th className="py-2.5 px-3 text-right">{lang === "en" ? "Action" : "Aksi"}</th>
+                      <tr className="g-head text-[#6e7685] dark:text-[#9ea4b5] font-medium border-b border-line text-[10px]">
+                        <th className="py-2.5 px-4">{t.filename}</th>
+                        <th className="py-2.5 px-3 w-[84px]">{t.size}</th>
+                        <th className="py-2.5 px-3 w-[168px]">{t.status} / {t.progress}</th>
+                        <th className="py-2.5 px-3 w-[100px]">{t.speed}</th>
+                        <th className="py-2.5 px-3 w-[84px] whitespace-nowrap hidden min-[1040px]:table-cell">{t.eta}</th>
+                        <th className="py-2.5 px-3 w-[128px] hidden min-[1120px]:table-cell">{t.added}</th>
+                        <th className="py-2.5 px-3 w-[84px] text-right">{lang === "en" ? "Action" : "Aksi"}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e7e9ef] dark:divide-[#242738]">
+                    <tbody className="divide-y divide-line">
                       {filteredTasks.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="py-14 text-center text-[#6e7685] dark:text-[#888e9e]">
@@ -1494,7 +1483,7 @@ export function App() {
                                   <button
                                     type="button"
                                     onClick={() => torrentFileInputRef.current?.click()}
-                                    className="px-3.5 py-1.5 rounded-[6px] ios-button-primary text-white text-[11px] font-medium flex items-center space-x-1.5 shadow-sm"
+                                    className="px-3.5 py-1.5 rounded-control ios-button-primary text-white text-[11px] font-medium flex items-center space-x-1.5 shadow-sm"
                                   >
                                     <Magnet className="w-3.5 h-3.5" />
                                     <span>{lang === "en" ? "Import .torrent File" : "Impor File .torrent"}</span>
@@ -1502,7 +1491,7 @@ export function App() {
                                   <button
                                     type="button"
                                     onClick={() => setIsAddOpen(true)}
-                                    className="px-3.5 py-1.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1.5"
+                                    className="px-3.5 py-1.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1.5"
                                   >
                                     <Plus className="w-3.5 h-3.5 text-[#6554c0] dark:text-[#a79be8]" />
                                     <span>{lang === "en" ? "Add Magnet Link" : "Tambah Magnet Link"}</span>
@@ -1552,8 +1541,8 @@ export function App() {
                                   : (lang === "en" ? "Double click to inspect dynamic segments & speed" : "Klik 2x untuk buka inspektor segmen & kecepatan")
                               }
                               className={`cursor-pointer transition-colors relative ${isSelected
-                                  ? "bg-[#edeaf9] dark:bg-[#6554c0]/25 text-[#202631] dark:text-white"
-                                  : "hover:bg-[#fbfbfd] dark:hover:bg-[#1c1e2d] bg-white/70 dark:bg-[#151724]/70 text-[#202631] dark:text-[#e2e4ea]"
+                                  ? "g-active text-[#202631] dark:text-white"
+                                  : "hover-glass text-[#202631] dark:text-[#e2e4ea]"
                                 }`}
                             >
                               <td className="py-2.5 px-4 max-w-xs relative">
@@ -1563,7 +1552,7 @@ export function App() {
                                 )}
                                 <div className="flex items-center space-x-3">
                                   <div
-                                    className={`w-8 h-8 rounded-[6px] flex items-center justify-center flex-shrink-0 ${isSelected ? "bg-[#e5def8] dark:bg-[#342e54]" : "bg-[#f1f3f6] dark:bg-[#202334]"
+                                    className={`w-8 h-8 rounded-control flex items-center justify-center flex-shrink-0 ${isSelected ? "bg-[#e5def8] dark:bg-[#342e54]" : "bg-[#f1f3f6] dark:bg-[#202334]"
                                       }`}
                                   >
                                     <FileIcon
@@ -1607,7 +1596,7 @@ export function App() {
                                     {task.status === "completed" ? "100%" : `${pct.toFixed(0)}%`}
                                   </span>
                                 </div>
-                                <div className="w-[142px] h-[6px] bg-[#e3e4ea] dark:bg-[#252838] rounded-[3px] overflow-hidden p-[0.5px]">
+                                <div className="w-[142px] h-[6px] g-track rounded-[3px] overflow-hidden p-[0.5px]">
                                   <div
                                     className={`h-full rounded-[2px] transition-all duration-300 ${task.status === "completed"
                                       ? "bg-[#218163] dark:bg-[#38d49a]"
@@ -1631,11 +1620,11 @@ export function App() {
                                 ) : "—"}
                               </td>
 
-                              <td className="py-2.5 px-3 text-[#6e7685] dark:text-[#888e9e] whitespace-nowrap">
+                              <td className="py-2.5 px-3 text-[#6e7685] dark:text-[#888e9e] whitespace-nowrap hidden min-[1040px]:table-cell">
                                 {task.status === "downloading" ? fmtTime(etaSec, lang) : "—"}
                               </td>
 
-                              <td className="py-2.5 px-3 text-[#6e7685] dark:text-[#888e9e] text-[10px] whitespace-nowrap">
+                              <td className="py-2.5 px-3 text-[#6e7685] dark:text-[#888e9e] text-[10px] whitespace-nowrap hidden min-[1120px]:table-cell">
                                 {lang === "en" ? "Today" : "Hari ini"}, {new Date(task.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               </td>
 
@@ -1662,7 +1651,7 @@ export function App() {
                                         ? (lang === "en" ? "Resume" : "Lanjutkan")
                                         : (lang === "en" ? "Repair / Retry" : "Perbaiki / Unduh Ulang")
                                     }
-                                    className="w-7 h-7 rounded-[6px] hover:bg-[#edeaf9] dark:hover:bg-[#2a2840] inline-flex items-center justify-center text-[#6554c0] dark:text-[#a79be8] transition-colors"
+                                    className="w-7 h-7 rounded-control hover:bg-[#edeaf9] dark:hover:bg-[#2a2840] inline-flex items-center justify-center text-[#6554c0] dark:text-[#a79be8] transition-colors"
                                   >
                                     {task.status === "downloading" ? (
                                       <Pause className="w-3.5 h-3.5" />
@@ -1680,7 +1669,7 @@ export function App() {
                                       setOpenActionMenuId(openActionMenuId === task.id ? null : task.id);
                                     }}
                                     title={t.moreActions}
-                                    className="w-7 h-7 rounded-[6px] hover:bg-[#edeaf9] dark:hover:bg-[#2a2840] inline-flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white transition-colors"
+                                    className="w-7 h-7 rounded-control hover:bg-[#edeaf9] dark:hover:bg-[#2a2840] inline-flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white transition-colors"
                                   >
                                     <MoreVertical className="w-3.5 h-3.5" />
                                   </button>
@@ -1691,7 +1680,7 @@ export function App() {
                                       onClick={(e) => e.stopPropagation()}
                                       className={`absolute right-2 ${
                                         isNearBottom ? "bottom-full mb-1.5" : "top-full mt-1.5"
-                                      } z-50 w-52 bg-white dark:bg-[#181a28] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[8px] shadow-2xl py-1 text-[11px] font-medium text-[#202631] dark:text-white`}
+                                      } z-50 w-56 g-menu py-1.5 text-[11px] font-medium text-[#202631] dark:text-white`}
                                     >
                                       {/* 1. Open File */}
                                       <button
@@ -1700,7 +1689,7 @@ export function App() {
                                           handleOpenFile(task);
                                         }}
                                         disabled={task.status !== "completed"}
-                                        className="w-full px-3 py-2 flex items-center space-x-2 hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] disabled:opacity-40 disabled:cursor-not-allowed text-left transition-colors"
+                                        className="w-full px-3 py-2 flex items-center space-x-2 hover-glass disabled:opacity-40 disabled:cursor-not-allowed text-left transition-colors"
                                       >
                                         <Play className="w-3.5 h-3.5 text-[#218163] dark:text-[#38d49a]" />
                                         <span className="flex-1">{t.openFile}</span>
@@ -1715,7 +1704,7 @@ export function App() {
                                           setOpenActionMenuId(null);
                                           handleOpenFolder(task);
                                         }}
-                                        className="w-full px-3 py-2 flex items-center space-x-2 hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] text-left transition-colors"
+                                        className="w-full px-3 py-2 flex items-center space-x-2 hover-glass text-left transition-colors"
                                       >
                                         <FolderOpen className="w-3.5 h-3.5 text-[#6554c0] dark:text-[#a79be8]" />
                                         <span>{t.openFolder}</span>
@@ -1727,7 +1716,7 @@ export function App() {
                                           setOpenActionMenuId(null);
                                           openStandaloneInspector(task.id);
                                         }}
-                                        className="w-full px-3 py-2 flex items-center space-x-2 hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] text-left transition-colors text-[#3b82f6]"
+                                        className="w-full px-3 py-2 flex items-center space-x-2 hover-glass text-left transition-colors text-[#3b82f6]"
                                       >
                                         <Maximize2 className="w-3.5 h-3.5" />
                                         <span>{lang === "en" ? "Inspect Segments" : "Inspeksi Segmen"}</span>
@@ -1739,13 +1728,13 @@ export function App() {
                                           setOpenActionMenuId(null);
                                           handleRepair(task);
                                         }}
-                                        className="w-full px-3 py-2 flex items-center space-x-2 hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] text-left text-[#ac8433] dark:text-[#fbbf24] transition-colors"
+                                        className="w-full px-3 py-2 flex items-center space-x-2 hover-glass text-left text-[#ac8433] dark:text-[#fbbf24] transition-colors"
                                       >
                                         <RotateCcw className="w-3.5 h-3.5" />
                                         <span>{t.repair}</span>
                                       </button>
 
-                                      <div className="border-t border-[#e7e9ef] dark:border-[#2a2c3d] my-1" />
+                                      <div className="border-t border-line my-1" />
 
                                       {/* 5. Delete (from list & storage disk) */}
                                       <button
@@ -1787,8 +1776,8 @@ export function App() {
 
                 {/* 3. DETAIL UNDUHAN TERPILIH (Exact Figma Node 2:348) */}
                 {selectedTask && (
-                  <div className="mt-3 p-4 bg-white/70 dark:bg-[#161826]/80 border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[8px] ios-glass-card space-y-3">
-                    <div className="flex items-center justify-between border-b border-[#e7e9ef] dark:border-[#2a2c3d] pb-3">
+                  <div className="mt-3 p-4 border border-line rounded-card ios-glass-card space-y-3">
+                    <div className="flex items-center justify-between border-b border-line pb-3">
                       <div>
                         <h3 className="font-semibold text-[12px] text-[#202631] dark:text-white">
                           {selectedTask.filename || selectedTask.url}
@@ -1801,7 +1790,7 @@ export function App() {
                       <div className="flex items-center space-x-2">
                         <button
                           onClick={() => openStandaloneInspector(selectedTask.id)}
-                          className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 border border-[#6554c0]/30 hover:border-[#6554c0]"
+                          className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2 border border-[#6554c0]/30 hover:border-[#6554c0]"
                           title={lang === "en" ? "Inspect Segments & Speed" : "Inspeksi Segmen & Kecepatan"}
                         >
                           <Maximize2 className="w-4 h-4 text-[#6554c0] dark:text-[#a79be8]" />
@@ -1812,7 +1801,7 @@ export function App() {
                             executeAction("task.openFolder", { id: selectedTask.id });
                             postWindowMessage(`openFolder:${selectedTask.dir || ""}`);
                           }}
-                          className="h-[36px] px-3.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2"
+                          className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2"
                         >
                           <FolderOpen className="w-4 h-4 text-[#6e7685] dark:text-[#a79be8]" />
                           <span>{lang === "en" ? "Open Folder" : "Buka folder"}</span>
@@ -1823,7 +1812,7 @@ export function App() {
                     {/* TRANSFER STATS & PROGRES PER KONEKSI (Exact Figma layout) */}
                     <div className="grid grid-cols-12 gap-4 items-center">
                       {/* Kecepatan transfer */}
-                      <div className="col-span-5 flex flex-col justify-between border-r border-[#e7e9ef] dark:border-[#2a2c3d] pr-4">
+                      <div className="col-span-5 flex flex-col justify-between border-r border-line pr-4">
                         <div className="flex items-start justify-between">
                           <div>
                             <p className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase tracking-wide">
@@ -1904,7 +1893,7 @@ export function App() {
                                 {selectedTask.numPieces ? `${selectedTask.numPieces} ${lang === "en" ? "pieces" : "bagian"}` : "P2P Mesh"}
                               </span>
                             </div>
-                            <div className="h-[7px] bg-[#eceaf4] dark:bg-[#252838] rounded-[3px] overflow-hidden">
+                            <div className="h-[7px] g-track rounded-[3px] overflow-hidden">
                               <div
                                 className="h-full bg-gradient-to-r from-[#6554c0] to-[#3b82f6] rounded-[3px] transition-all duration-300"
                                 style={{
@@ -1924,7 +1913,7 @@ export function App() {
                                 <span className="text-[9px] text-[#6e7685] dark:text-[#9ea4b5] font-mono">
                                   {String(idx + 1).padStart(2, "0")}
                                 </span>
-                                <div className="flex-1 h-[5px] bg-[#eceaf4] dark:bg-[#252838] rounded-[2px] overflow-hidden">
+                                <div className="flex-1 h-[5px] g-track rounded-[2px] overflow-hidden">
                                   <div
                                     className="h-full bg-[#6554c0] dark:bg-[#8b7ce0] rounded-[2px] transition-all duration-300"
                                     style={{
@@ -1951,7 +1940,7 @@ export function App() {
               </div>
 
               {/* 4. STATUS LAYANAN (Exact Figma Node 2:6, h: 36px, bg: #f7f8fa) */}
-              <footer className="h-[36px] ios-glass-bar border-t border-[#e7e9ef] dark:border-[#2a2c3d] px-4 flex items-center justify-between text-[11px] text-[#202631] dark:text-[#d1d5e0] flex-shrink-0">
+              <footer className="h-[36px] border-t border-line px-4 flex items-center justify-between text-[11px] text-[#202631] dark:text-[#d1d5e0] flex-shrink-0">
                 <div className="flex items-center space-x-4 min-w-0">
                   {daemonStatus === "connected" ? (
                     <>
@@ -1983,7 +1972,7 @@ export function App() {
                   <span className="text-[#202631] dark:text-white font-medium flex items-center gap-1.5">
                     ↓ {fmtBytes(totalSpeed)}/s
                     {settingsData.speedLimiterEnabled && settingsData.speedLimitBytesPerSec > 0 && (
-                      <span className="text-[10px] text-[#6554c0] dark:text-[#a79be8] bg-[#edeaf9] dark:bg-[#6554c0]/20 px-1.5 py-0.5 rounded font-semibold">
+                      <span className="text-[10px] text-[#6554c0] dark:text-[#a79be8] g-active px-1.5 py-0.5 rounded font-semibold">
                         {lang === "en" ? `Limit: ${fmtBytes(settingsData.speedLimitBytesPerSec)}/s` : `Batas: ${fmtBytes(settingsData.speedLimitBytesPerSec)}/s`}
                       </span>
                     )}
@@ -1998,9 +1987,9 @@ export function App() {
 
       {/* DIALOG TAMBAH URL */}
       {isAddOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white/95 dark:bg-[#181a28]/95 backdrop-blur-2xl border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[12px] w-full max-w-lg p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-[#e7e9ef] dark:border-[#2a2c3d] pb-3">
+        <div className="fixed inset-0 g-scrim flex items-center justify-center p-4 z-50">
+          <div className="g-dialog rounded-dialog w-full max-w-lg p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-line pb-3">
               <div className="flex items-center space-x-2">
                 <div className="w-6 h-6 rounded bg-[#6554c0] flex items-center justify-center text-white">
                   <Download className="w-3.5 h-3.5" />
@@ -2013,7 +2002,7 @@ export function App() {
                   setIsAddOpen(false);
                   setProbeResult(null);
                 }}
-                className="w-6 h-6 rounded hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
+                className="w-6 h-6 rounded hover-glass flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2039,7 +2028,7 @@ export function App() {
                     placeholder="https://example.com/file.zip, YouTube, Spotify Track, or magnet:?..."
                     value={newUrl}
                     onChange={(e) => handleUrlChange(e.target.value)}
-                    className="w-full bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[6px] px-3 py-2 text-[#202631] dark:text-white focus:outline-none focus:border-[#6554c0] pr-8"
+                    className="w-full g-field border border-line rounded-control px-3 py-2 text-[#202631] dark:text-white focus:outline-none focus:border-[#6554c0] pr-8"
                   />
                   {isProbing && (
                     <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
@@ -2051,15 +2040,15 @@ export function App() {
 
               {/* Metadata Preview Card (Estimated Size, Resume Support, Category) */}
               {isProbing ? (
-                <div className="bg-[#edeaf9]/40 dark:bg-[#6554c0]/15 border border-[#d8d2f5] dark:border-[#4d4287] rounded-[8px] p-3 flex items-center space-x-2.5 text-[11px] text-[#6554c0] dark:text-[#a79be8]">
+                <div className="g-active border border-[#d8d2f5] dark:border-[#4d4287] rounded-card p-3 flex items-center space-x-2.5 text-[11px] text-[#6554c0] dark:text-[#a79be8]">
                   <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
                   <span className="font-medium">{t.inspectingUrl}</span>
                 </div>
               ) : probeResult && estimatedProbeInfo ? (
-                <div className="bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[8px] p-3 space-y-2">
+                <div className="g-field border border-line rounded-card p-3 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#6e7685] dark:text-[#9ea4b5] font-medium">{t.estimatedSize}:</span>
-                    <span className="font-bold text-[#202631] dark:text-white bg-white dark:bg-[#1a1c29] px-2.5 py-0.5 rounded border border-[#e7e9ef] dark:border-[#2a2c3d] shadow-xs">
+                    <span className="font-bold text-[#202631] dark:text-white g-card px-2.5 py-0.5 rounded border border-line shadow-xs">
                       {estimatedProbeInfo.formattedSize}
                     </span>
                   </div>
@@ -2078,7 +2067,7 @@ export function App() {
                   </div>
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#6e7685] dark:text-[#9ea4b5] font-medium">{t.categoryLabel}:</span>
-                    <span className="font-semibold text-[#6554c0] dark:text-[#a79be8] uppercase tracking-wider text-[10px] bg-[#edeaf9] dark:bg-[#6554c0]/20 px-2 py-0.5 rounded">
+                    <span className="font-semibold text-[#6554c0] dark:text-[#a79be8] uppercase tracking-wider text-[10px] g-active px-2 py-0.5 rounded">
                       {estimatedProbeInfo.category}
                     </span>
                   </div>
@@ -2107,7 +2096,7 @@ export function App() {
                   }
                   value={newFilename}
                   onChange={(e) => setNewFilename(e.target.value)}
-                  className="w-full bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[6px] px-3 py-2 text-[#202631] dark:text-white focus:outline-none focus:border-[#6554c0]"
+                  className="w-full g-field border border-line rounded-control px-3 py-2 text-[#202631] dark:text-white focus:outline-none focus:border-[#6554c0]"
                 />
               </div>
 
@@ -2120,12 +2109,12 @@ export function App() {
                     placeholder="~/Downloads"
                     value={saveDir}
                     onChange={(e) => setSaveDir(e.target.value)}
-                    className="flex-1 bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[6px] px-3 py-2 text-[#202631] dark:text-white focus:outline-none focus:border-[#6554c0] text-[11px] font-mono"
+                    className="flex-1 g-field border border-line rounded-control px-3 py-2 text-[#202631] dark:text-white focus:outline-none focus:border-[#6554c0] text-[11px] font-mono"
                   />
                   <button
                     type="button"
                     onClick={handleSelectFolder}
-                    className="h-[34px] px-3 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1.5 flex-shrink-0"
+                    className="h-[34px] px-3 rounded-control ios-glass-button text-[#202631] dark:text-white text-[11px] font-medium flex items-center space-x-1.5 flex-shrink-0"
                     title={lang === "en" ? "Browse Folder" : "Pilih Folder"}
                   >
                     <Folder className="w-3.5 h-3.5 text-[#6554c0]" />
@@ -2157,9 +2146,9 @@ export function App() {
                               lastProbedDirRef.current = probeResult.defaultDir;
                             }
                           }}
-                          className={`px-3 py-1.5 rounded-[6px] text-[11px] font-semibold border transition-all ${downloadFormat === "mp4"
+                          className={`px-3 py-1.5 rounded-control text-[11px] font-semibold border transition-all ${downloadFormat === "mp4"
                               ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                              : "bg-white dark:bg-[#1a1c29] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2c3d] hover:bg-[#f7f8fa] dark:hover:bg-[#25283b]"
+                              : "g-card text-[#202631] dark:text-white border-line hover-glass"
                             }`}
                         >
                           🎬 Video (MP4)
@@ -2181,9 +2170,9 @@ export function App() {
                             lastProbedDirRef.current = probeResult.audioDefaultDir;
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-[6px] text-[11px] font-semibold border transition-all ${(isAudioOnlyUrl || downloadFormat === "mp3")
+                        className={`px-3 py-1.5 rounded-control text-[11px] font-semibold border transition-all ${(isAudioOnlyUrl || downloadFormat === "mp3")
                             ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                            : "bg-white dark:bg-[#1a1c29] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2c3d] hover:bg-[#f7f8fa] dark:hover:bg-[#25283b]"
+                            : "g-card text-[#202631] dark:text-white border-line hover-glass"
                           }`}
                       >
                         🎵 Audio Only (MP3)
@@ -2193,7 +2182,7 @@ export function App() {
 
                   {/* Resolution selector for Video */}
                   {!isAudioOnlyUrl && downloadFormat === "mp4" && (
-                    <div className="bg-[#f7f8fa] dark:bg-[#1f2233] p-2.5 rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40]">
+                    <div className="g-field p-2.5 rounded-card border border-line">
                       <div className="text-[11px] font-medium text-[#6e7685] dark:text-[#9ea4b5] mb-1.5 flex items-center justify-between">
                         <span>{lang === "en" ? "Video Resolution:" : "Resolusi Video:"}</span>
                         <span className="text-[10px] text-[#6554c0] dark:text-[#a79be8] font-semibold">H.264 / AAC Safe</span>
@@ -2209,10 +2198,10 @@ export function App() {
                             key={item.id}
                             type="button"
                             onClick={() => setVideoQuality(item.id as any)}
-                            className={`py-1 px-1.5 rounded-[5px] text-[10px] font-semibold border text-center transition-all ${
+                            className={`py-1 px-1.5 rounded-full text-[10px] font-semibold border text-center transition-all ${
                               videoQuality === item.id
                                 ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                                : "bg-white dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40] hover:bg-[#eceaf4] dark:hover:bg-[#2f3248]"
+                                : "bg-white dark:bg-[#25283b] text-[#202631] dark:text-white border-line hover:bg-[#eceaf4] dark:hover:bg-[#2f3248]"
                             }`}
                           >
                             {item.label}
@@ -2224,7 +2213,7 @@ export function App() {
 
                   {/* Bitrate selector for Audio */}
                   {(isAudioOnlyUrl || downloadFormat === "mp3") && (
-                    <div className="bg-[#f7f8fa] dark:bg-[#1f2233] p-2.5 rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40]">
+                    <div className="g-field p-2.5 rounded-card border border-line">
                       <div className="text-[11px] font-medium text-[#6e7685] dark:text-[#9ea4b5] mb-1.5 flex items-center justify-between">
                         <span>{lang === "en" ? "Audio Bitrate:" : "Kualitas Audio:"}</span>
                         <span className="text-[10px] text-[#6554c0] dark:text-[#a79be8] font-semibold">Constant Bitrate (CBR)</span>
@@ -2239,10 +2228,10 @@ export function App() {
                             key={item.id}
                             type="button"
                             onClick={() => setAudioQuality(item.id as any)}
-                            className={`py-1 px-1.5 rounded-[5px] text-[10px] font-semibold border text-center transition-all ${
+                            className={`py-1 px-1.5 rounded-full text-[10px] font-semibold border text-center transition-all ${
                               audioQuality === item.id
                                 ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                                : "bg-white dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40] hover:bg-[#eceaf4] dark:hover:bg-[#2f3248]"
+                                : "bg-white dark:bg-[#25283b] text-[#202631] dark:text-white border-line hover:bg-[#eceaf4] dark:hover:bg-[#2f3248]"
                             }`}
                           >
                             {item.label}
@@ -2263,9 +2252,9 @@ export function App() {
                       key={num}
                       type="button"
                       onClick={() => setNewConnections(num)}
-                      className={`px-3 py-1 rounded-[6px] text-[11px] font-medium border transition-colors ${newConnections === num
+                      className={`px-3 py-1 rounded-control text-[11px] font-medium border transition-colors ${newConnections === num
                           ? "bg-[#6554c0] text-white border-[#5a4ab0]"
-                          : "bg-[#f7f8fa] dark:bg-[#1a1c29] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2c3d] hover:bg-[#eceaf4] dark:hover:bg-[#25283b]"
+                          : "g-field text-[#202631] dark:text-white border-line hover:bg-[#eceaf4] dark:hover:bg-[#25283b]"
                         }`}
                     >
                       {num} {lang === "en" ? "conns" : "koneksi"}
@@ -2277,19 +2266,19 @@ export function App() {
 
             {/* Action buttons (Cancel, Download Later, Start Download) */}
             {addError && (
-              <div className="p-2.5 rounded-[6px] bg-[#fee2e2] dark:bg-[#451a1a] border border-[#fecaca] dark:border-[#7f1d1d] text-[#b91c1c] dark:text-[#fca5a5] text-[11px] flex items-center gap-2">
+              <div className="p-2.5 rounded-control bg-[#fee2e2] dark:bg-[#451a1a] border border-[#fecaca] dark:border-[#7f1d1d] text-[#b91c1c] dark:text-[#fca5a5] text-[11px] flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span className="break-words">{addError}</span>
               </div>
             )}
-            <div className="flex items-center justify-between pt-3 border-t border-[#e7e9ef] dark:border-[#2a2c3d]">
+            <div className="flex items-center justify-between pt-3 border-t border-line">
               <button
                 onClick={() => {
                   setAddError(null);
                   setIsAddOpen(false);
                   setProbeResult(null);
                 }}
-                className="px-3.5 py-1.5 rounded-[6px] bg-[#f7f8fa] dark:bg-[#1a1c29] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] text-[#202631] dark:text-white text-[12px] font-medium"
+                className="px-3.5 py-1.5 rounded-control g-field hover-glass text-[#202631] dark:text-white text-[12px] font-medium"
               >
                 {t.cancelAction}
               </button>
@@ -2298,7 +2287,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => handleAddDownload(false)}
-                  className="px-3.5 py-1.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium"
+                  className="px-3.5 py-1.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium"
                   title="Add to queue in paused state"
                 >
                   {t.downloadLater}
@@ -2306,7 +2295,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => handleAddDownload(true)}
-                  className="px-4 py-1.5 rounded-[6px] ios-button-primary text-white text-[12px] font-medium shadow-sm"
+                  className="px-4 py-1.5 rounded-control ios-button-primary text-white text-[12px] font-medium shadow-sm"
                 >
                   {t.startDownloadBtn}
                 </button>
@@ -2318,8 +2307,8 @@ export function App() {
 
       {/* DIALOG KELUAR TRAY */}
       {isExitDialogOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white/95 dark:bg-[#181a28]/95 backdrop-blur-xl border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[10px] w-full max-w-sm p-5 shadow-2xl space-y-3">
+        <div className="fixed inset-0 g-scrim flex items-center justify-center p-4 z-50">
+          <div className="g-dialog rounded-card w-full max-w-sm p-5 space-y-3">
             <h2 className="text-[14px] font-semibold text-[#202631] dark:text-white">{t.exitDialogTitle}</h2>
             <p className="text-[12px] text-[#6e7685] dark:text-[#9ea4b5] leading-relaxed">{t.exitDialogMsg}</p>
             <div className="flex flex-col space-y-2 pt-2">
@@ -2328,7 +2317,7 @@ export function App() {
                   setIsExitDialogOpen(false);
                   postWindowMessage("close");
                 }}
-                className="w-full py-2 px-3 rounded-[6px] ios-button-primary text-white text-[12px] font-medium"
+                className="w-full py-2 px-3 rounded-control ios-button-primary text-white text-[12px] font-medium"
               >
                 {t.exitKeepDownloading}
               </button>
@@ -2338,13 +2327,13 @@ export function App() {
                   setIsExitDialogOpen(false);
                   postWindowMessage("close");
                 }}
-                className="w-full py-2 px-3 rounded-[6px] bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] text-[#202631] dark:text-white text-[12px] font-medium"
+                className="w-full py-2 px-3 rounded-control g-field border border-line hover-glass text-[#202631] dark:text-white text-[12px] font-medium"
               >
                 {t.exitPauseAll}
               </button>
               <button
                 onClick={() => setIsExitDialogOpen(false)}
-                className="w-full py-1.5 px-3 rounded-[6px] text-[#6e7685] dark:text-[#9ea4b5] hover:text-[#202631] dark:hover:text-white text-[12px]"
+                className="w-full py-1.5 px-3 rounded-control text-[#6e7685] dark:text-[#9ea4b5] hover:text-[#202631] dark:hover:text-white text-[12px]"
               >
                 {t.cancelAction}
               </button>

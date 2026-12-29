@@ -64,12 +64,12 @@ export function UpdateModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white/95 dark:bg-[#181a28]/95 backdrop-blur-2xl border border-[#e7e9ef] dark:border-[#2a2c3d] rounded-[12px] w-full max-w-md p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 g-scrim flex items-center justify-center p-4 z-50">
+      <div className="g-dialog rounded-dialog w-full max-w-md p-5 space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#e7e9ef] dark:border-[#2a2c3d] pb-3">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center space-x-2.5">
-            <div className="w-7 h-7 rounded-[8px] bg-[#6554c0] flex items-center justify-center text-white p-1 shadow-sm shadow-[#6554c0]/30">
+            <div className="w-7 h-7 rounded-card bg-[#6554c0] flex items-center justify-center text-white p-1 shadow-sm shadow-[#6554c0]/30">
               <RefreshCw className="w-4 h-4" />
             </div>
             <div>
@@ -83,7 +83,7 @@ export function UpdateModal({
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded hover:bg-[#f7f8fa] dark:hover:bg-[#25283b] flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
+            className="w-7 h-7 rounded hover-glass flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
           >
             <X className="w-4 h-4" />
           </button>
@@ -92,8 +92,8 @@ export function UpdateModal({
         {/* Content Body */}
         <div className="space-y-4">
           {/* Version status banner */}
-          <div className="p-4 rounded-[10px] bg-[#f7f8fa] dark:bg-[#12131b] border border-[#e7e9ef] dark:border-[#2a2c3d] flex items-center space-x-3.5">
-            <div className="w-10 h-10 rounded-[8px] bg-white dark:bg-[#1a1c29] border border-[#e7e9ef] dark:border-[#2a2c3d] flex items-center justify-center flex-shrink-0 p-1.5 shadow-xs">
+          <div className="p-4 rounded-card g-field border border-line flex items-center space-x-3.5">
+            <div className="w-10 h-10 rounded-card g-card border border-line flex items-center justify-center flex-shrink-0 p-1.5 shadow-xs">
               <img src="/app-icon.png" alt="DownNux" className="w-full h-full object-contain" />
             </div>
             <div className="flex-1 min-w-0">
@@ -101,7 +101,7 @@ export function UpdateModal({
                 <span className="font-bold text-[12px] text-[#202631] dark:text-white">
                   DownNux Manager
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#edeaf9] dark:bg-[#6554c0]/20 text-[#6554c0] dark:text-[#a79be8] font-bold">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded g-active text-[#6554c0] dark:text-[#a79be8] font-bold">
                   v{updateInfo?.currentVersion || "0.0.8"}
                 </span>
               </div>
@@ -128,7 +128,7 @@ export function UpdateModal({
 
           {/* Release Notes if update available */}
           {updateInfo?.hasUpdate && updateInfo.releaseNotes && (
-            <div className="p-3 bg-[#edeaf9]/30 dark:bg-[#6554c0]/10 border border-[#d8d2f5] dark:border-[#4d4287] rounded-[8px] space-y-1.5">
+            <div className="p-3 g-active border border-[#d8d2f5] dark:border-[#4d4287] rounded-card space-y-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6554c0] dark:text-[#a79be8] flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
                 {t.releaseNotes} ({updateInfo.releaseName || `v${updateInfo.latestVersion}`})
@@ -141,7 +141,7 @@ export function UpdateModal({
 
           {/* Dev Quick Rebuild / Power User Section */}
           {updateInfo?.isDev && (
-            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-[8px] space-y-2">
+            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-card space-y-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1">
                   <Zap className="w-3.5 h-3.5 text-amber-500" />
@@ -158,7 +158,7 @@ export function UpdateModal({
                 type="button"
                 disabled={isRebuilding}
                 onClick={handleRebuild}
-                className="w-full py-1.5 px-3 rounded-[6px] bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-medium flex items-center justify-center space-x-1.5 transition-colors shadow-sm disabled:opacity-50"
+                className="w-full py-1.5 px-3 rounded-control bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-medium flex items-center justify-center space-x-1.5 transition-colors shadow-sm disabled:opacity-50"
               >
                 {isRebuilding ? (
                   <>
@@ -177,11 +177,11 @@ export function UpdateModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-3 border-t border-[#e7e9ef] dark:border-[#2a2c3d]">
+        <div className="flex items-center justify-between pt-3 border-t border-line">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-[6px] bg-[#f7f8fa] dark:bg-[#1a1c29] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] text-[#202631] dark:text-white text-[12px] font-medium"
+            className="px-3.5 py-1.5 rounded-control g-field hover-glass text-[#202631] dark:text-white text-[12px] font-medium"
           >
             {t.close}
           </button>
@@ -191,7 +191,7 @@ export function UpdateModal({
               type="button"
               disabled={isChecking}
               onClick={onCheck}
-              className="px-3.5 py-1.5 rounded-[6px] ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-1.5 disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-1.5 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-[#6554c0] dark:text-[#a79be8] ${isChecking ? "animate-spin" : ""}`} />
               <span>{t.checkForUpdates}</span>
@@ -202,7 +202,7 @@ export function UpdateModal({
                 href={updateInfo.releaseUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="px-3.5 py-1.5 rounded-[6px] ios-button-primary text-white text-[12px] font-medium flex items-center space-x-1.5 shadow-sm"
+                className="px-3.5 py-1.5 rounded-control ios-button-primary text-white text-[12px] font-medium flex items-center space-x-1.5 shadow-sm"
               >
                 <span>{t.downloadUpdate}</span>
                 <ExternalLink className="w-3.5 h-3.5" />

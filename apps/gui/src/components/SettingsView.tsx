@@ -90,7 +90,7 @@ function YtDlpUpdater({ lang }: { lang: Lang }) {
   };
 
   return (
-    <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+    <div className="pt-3 border-t border-line">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
@@ -107,7 +107,7 @@ function YtDlpUpdater({ lang }: { lang: Lang }) {
           type="button"
           onClick={update}
           disabled={busy}
-          className="shrink-0 py-1.5 px-3 rounded-[6px] text-[11px] font-semibold bg-[#6554c0] text-white border border-[#5a4ab0] disabled:opacity-60"
+          className="shrink-0 py-1.5 px-3 rounded-control text-[11px] font-semibold bg-[#6554c0] text-white border border-[#5a4ab0] disabled:opacity-60"
         >
           {busy ? (en ? "Updating..." : "Memperbarui...") : en ? "Update yt-dlp" : "Perbarui yt-dlp"}
         </button>
@@ -200,15 +200,15 @@ export function SettingsView({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#f7f8fa] dark:bg-[#12131a] select-none">
+    <div className="flex-1 flex flex-col overflow-hidden g-pane m-3 mt-0 select-none">
       {/* Top Header */}
-      <div className="h-[52px] border-b border-[#e7e9ef] dark:border-[#2a2c3d] px-6 flex items-center justify-between flex-shrink-0 bg-white/70 dark:bg-[#181926]/70 backdrop-blur-md">
+      <div className="h-[52px] border-b border-line px-6 flex items-center justify-between flex-shrink-0 backdrop-blur-md">
         <div className="flex items-center space-x-2">
           <Palette className="w-4 h-4 text-[#6554c0]" />
           <h2 className="text-[14px] font-bold text-[#202631] dark:text-white">
             {t.settingsTitle}
           </h2>
-          <span className="text-[10px] text-[#6554c0] bg-[#edeaf9] dark:bg-[#6554c0]/20 dark:text-[#a79be8] px-2 py-0.5 rounded font-semibold">
+          <span className="text-[10px] text-[#6554c0] g-active dark:text-[#a79be8] px-2 py-0.5 rounded font-semibold">
             DownNux Engine · v0.0.8
           </span>
         </div>
@@ -228,7 +228,7 @@ export function SettingsView({
           )}
           <button
             onClick={handleSave}
-            className="px-4 py-1.5 rounded-[6px] ios-button-primary text-[12px] font-medium shadow-sm flex items-center space-x-1.5"
+            className="px-4 py-1.5 rounded-control ios-button-primary text-[12px] font-medium shadow-sm flex items-center space-x-1.5"
           >
             <Check className="w-3.5 h-3.5" />
             <span>{t.save}</span>
@@ -236,7 +236,7 @@ export function SettingsView({
           {onClose && (
             <button
               onClick={onClose}
-              className="w-7 h-7 rounded-[5px] hover:bg-[#e7e9ef] dark:hover:bg-[#25283b] flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white transition-colors"
+              className="w-7 h-7 rounded-full hover-glass flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white transition-colors"
               title="Close Settings"
             >
               <X className="w-4 h-4" />
@@ -248,7 +248,7 @@ export function SettingsView({
       {/* Main Settings Body: Left Sub-tabs + Right Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Sub-nav */}
-        <div className="w-[224px] border-r border-[#e7e9ef] dark:border-[#2a2c3d] p-3 space-y-1 flex-shrink-0 bg-white/40 dark:bg-[#161724]/40">
+        <div className="w-[224px] border-r border-line p-3 space-y-1 flex-shrink-0">
           {[
             { id: "appearance", label: t.tabAppearance, icon: Palette },
             { id: "storage", label: t.tabStorage, icon: FolderOpen },
@@ -262,7 +262,7 @@ export function SettingsView({
               <button
                 key={item.id}
                 onClick={() => setActiveSubTab(item.id as any)}
-                className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-[6px] text-[12px] font-medium text-left transition-all ${
+                className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-control text-[12px] font-medium text-left transition-all ${
                   active
                     ? "bg-[#6554c0] text-white shadow-sm"
                     : "text-[#6e7685] hover:text-[#202631] dark:text-[#9ea4b5] dark:hover:text-white hover:bg-[#edeaf9]/50 dark:hover:bg-[#25283b]/60"
@@ -286,8 +286,8 @@ export function SettingsView({
                 </h3>
                 <p className="text-[11px] text-[#6e7685] dark:text-[#8f96a8] mb-3">
                   {lang === "en"
-                    ? "Customize interface appearance and visionOS frosted glassmorphism."
-                    : "Sesuaikan tampilan antarmuka dan efek kaca frosted glassmorphism."}
+                    ? "Choose how the liquid glass interface looks."
+                    : "Pilih tampilan antarmuka liquid glass."}
                 </p>
 
                 <div className="grid grid-cols-3 gap-3">
@@ -301,13 +301,13 @@ export function SettingsView({
                     {
                       id: "light",
                       label: t.themeLight,
-                      desc: lang === "en" ? "Crisp white frosted glass" : "Kaca frosted putih cerah",
+                      desc: lang === "en" ? "Bright, clear glass" : "Kaca bening dan terang",
                       icon: Sun,
                     },
                     {
                       id: "dark",
                       label: t.themeDark,
-                      desc: lang === "en" ? "Deep obsidian night frost" : "Kaca obsidian gelap pekat",
+                      desc: lang === "en" ? "Deep, dark glass" : "Kaca gelap dan pekat",
                       icon: Moon,
                     },
                   ].map((themeOpt) => {
@@ -322,10 +322,10 @@ export function SettingsView({
                           setFormData((prev) => ({ ...prev, theme: nextTheme }));
                           onPreview?.({ theme: nextTheme });
                         }}
-                        className={`p-3.5 rounded-[8px] border text-left flex flex-col justify-between transition-all ${
+                        className={`p-3.5 rounded-card border text-left flex flex-col justify-between transition-all ${
                           isSelected
-                            ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 border-[#6554c0] shadow-sm"
-                            : "bg-white dark:bg-[#1a1c29] border-[#e7e9ef] dark:border-[#2a2d40] hover:border-[#cfd3e0]"
+                            ? "g-active border-[#6554c0] shadow-sm"
+                            : "g-card border-line hover:border-[#cfd3e0]"
                         }`}
                       >
                         <div className="flex items-center justify-between mb-2">
@@ -352,8 +352,8 @@ export function SettingsView({
                 </div>
               </div>
 
-              {/* Glassmorphism Blur Mode */}
-              <div className="pt-4 border-t border-[#e7e9ef] dark:border-[#2a2c3d]">
+              {/* Mode blur */}
+              <div className="pt-4 border-t border-line">
                 <h3 className="text-[13px] font-bold text-[#202631] dark:text-white mb-1">
                   {t.blurLevel}
                 </h3>
@@ -370,10 +370,10 @@ export function SettingsView({
                       setFormData((prev) => ({ ...prev, blurLevel: "high" }));
                       onPreview?.({ blurLevel: "high" });
                     }}
-                    className={`p-3 rounded-[8px] border text-left flex items-center space-x-3 transition-all ${
+                    className={`p-3 rounded-card border text-left flex items-center space-x-3 transition-all ${
                       formData.blurLevel === "high"
-                        ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 border-[#6554c0]"
-                        : "bg-white dark:bg-[#1a1c29] border-[#e7e9ef] dark:border-[#2a2d40]"
+                        ? "g-active border-[#6554c0]"
+                        : "g-card border-line"
                     }`}
                   >
                     <Sparkles className="w-4 h-4 text-[#6554c0]" />
@@ -382,7 +382,7 @@ export function SettingsView({
                         {t.blurHigh}
                       </div>
                       <div className="text-[10px] text-[#6e7685] dark:text-[#8f96a8]">
-                        32px backdrop filter depth
+                        {lang === "en" ? "Full liquid glass effect" : "Efek liquid glass penuh"}
                       </div>
                     </div>
                   </button>
@@ -393,10 +393,10 @@ export function SettingsView({
                       setFormData((prev) => ({ ...prev, blurLevel: "low" }));
                       onPreview?.({ blurLevel: "low" });
                     }}
-                    className={`p-3 rounded-[8px] border text-left flex items-center space-x-3 transition-all ${
+                    className={`p-3 rounded-card border text-left flex items-center space-x-3 transition-all ${
                       formData.blurLevel === "low"
-                        ? "bg-[#edeaf9] dark:bg-[#6554c0]/20 border-[#6554c0]"
-                        : "bg-white dark:bg-[#1a1c29] border-[#e7e9ef] dark:border-[#2a2d40]"
+                        ? "g-active border-[#6554c0]"
+                        : "g-card border-line"
                     }`}
                   >
                     <Zap className="w-4 h-4 text-[#6554c0]" />
@@ -413,7 +413,7 @@ export function SettingsView({
               </div>
 
               {/* Language Switch */}
-              <div className="pt-4 border-t border-[#e7e9ef] dark:border-[#2a2c3d]">
+              <div className="pt-4 border-t border-line">
                 <h3 className="text-[13px] font-bold text-[#202631] dark:text-white mb-1">
                   {t.language}
                 </h3>
@@ -424,10 +424,10 @@ export function SettingsView({
                       setFormData((prev) => ({ ...prev, language: "en" }));
                       onPreview?.({ language: "en" });
                     }}
-                    className={`px-4 py-2 rounded-[6px] text-[12px] font-medium border transition-all ${
+                    className={`px-4 py-2 rounded-control text-[12px] font-medium border transition-all ${
                       formData.language === "en"
                         ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                        : "bg-white dark:bg-[#1a1c29] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                        : "g-card text-[#202631] dark:text-white border-line"
                     }`}
                   >
                     🇺🇸 English (Default)
@@ -438,10 +438,10 @@ export function SettingsView({
                       setFormData((prev) => ({ ...prev, language: "id" }));
                       onPreview?.({ language: "id" });
                     }}
-                    className={`px-4 py-2 rounded-[6px] text-[12px] font-medium border transition-all ${
+                    className={`px-4 py-2 rounded-control text-[12px] font-medium border transition-all ${
                       formData.language === "id"
                         ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                        : "bg-white dark:bg-[#1a1c29] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                        : "g-card text-[#202631] dark:text-white border-line"
                     }`}
                   >
                     🇮🇩 Bahasa Indonesia
@@ -468,12 +468,12 @@ export function SettingsView({
                     type="text"
                     value={formData.downloadDir || "~/Downloads"}
                     onChange={(e) => setFormData({ ...formData, downloadDir: e.target.value })}
-                    className="flex-1 bg-white dark:bg-[#1a1c29] border border-[#e7e9ef] dark:border-[#2a2d40] rounded-[6px] px-3 py-2 text-[#202631] dark:text-white text-[12px] font-mono focus:outline-none focus:border-[#6554c0]"
+                    className="flex-1 g-card border border-line rounded-control px-3 py-2 text-[#202631] dark:text-white text-[12px] font-mono focus:outline-none focus:border-[#6554c0]"
                   />
                   <button
                     type="button"
                     onClick={() => handleBrowse("default", formData.downloadDir)}
-                    className="px-3.5 py-2 rounded-[6px] ios-glass-button text-[12px] font-medium flex items-center space-x-1.5 flex-shrink-0"
+                    className="px-3.5 py-2 rounded-control ios-glass-button text-[12px] font-medium flex items-center space-x-1.5 flex-shrink-0"
                   >
                     <Folder className="w-3.5 h-3.5 text-[#6554c0]" />
                     <span>{t.browseFolder}</span>
@@ -482,7 +482,7 @@ export function SettingsView({
               </div>
 
               {/* Category-specific download folders */}
-              <div className="pt-4 border-t border-[#e7e9ef] dark:border-[#2a2c3d] space-y-3">
+              <div className="pt-4 border-t border-line space-y-3">
                 <div>
                   <h3 className="text-[13px] font-bold text-[#202631] dark:text-white">
                     {t.categoryFolders}
@@ -519,14 +519,14 @@ export function SettingsView({
                             },
                           })
                         }
-                        className="flex-1 bg-white dark:bg-[#1a1c29] border border-[#e7e9ef] dark:border-[#2a2d40] rounded-[6px] px-3 py-1.5 text-[#202631] dark:text-white text-[11px] font-mono focus:outline-none focus:border-[#6554c0]"
+                        className="flex-1 g-card border border-line rounded-control px-3 py-1.5 text-[#202631] dark:text-white text-[11px] font-mono focus:outline-none focus:border-[#6554c0]"
                       />
                       <button
                         type="button"
                         onClick={() =>
                           handleBrowse(cat.key, (formData.categoryDirs as any)[cat.key] || "")
                         }
-                        className="px-3 py-1.5 rounded-[6px] ios-glass-button text-[11px] font-medium flex items-center space-x-1.5 flex-shrink-0"
+                        className="px-3 py-1.5 rounded-control ios-glass-button text-[11px] font-medium flex items-center space-x-1.5 flex-shrink-0"
                       >
                         <Folder className="w-3.5 h-3.5 text-[#6554c0]" />
                         <span>{t.browseFolder}</span>
@@ -541,7 +541,7 @@ export function SettingsView({
           {/* TAB 3: SPEED LIMITER */}
           {activeSubTab === "speed" && (
             <div className="max-w-xl space-y-5 animate-fadeIn">
-              <div className="p-4 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-4">
+              <div className="p-4 g-card rounded-card border border-line space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-[13px] font-bold text-[#202631] dark:text-white">
@@ -560,12 +560,12 @@ export function SettingsView({
                       }
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-[#e7e9ef] dark:bg-[#2a2d40] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#6554c0]"></div>
+                    <div className="w-11 h-6 g-track peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#6554c0]"></div>
                   </label>
                 </div>
 
                 {formData.speedLimiterEnabled && (
-                  <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40] space-y-3">
+                  <div className="pt-3 border-t border-line space-y-3">
                     <label className="block text-[12px] font-semibold text-[#202631] dark:text-white">
                       {t.maxSpeed} (MB/s):
                     </label>
@@ -576,7 +576,7 @@ export function SettingsView({
                         step="0.5"
                         value={speedInMB}
                         onChange={(e) => handleSpeedChange(e.target.value)}
-                        className="w-32 bg-white dark:bg-[#12131a] border border-[#e7e9ef] dark:border-[#2a2d40] rounded-[6px] px-3 py-2 text-[#202631] dark:text-white text-[14px] font-bold text-center focus:outline-none focus:border-[#6554c0]"
+                        className="w-32 g-field border border-line rounded-control px-3 py-2 text-[#202631] dark:text-white text-[14px] font-bold text-center focus:outline-none focus:border-[#6554c0]"
                       />
                       <span className="text-[12px] font-semibold text-[#6e7685]">MB/s</span>
                     </div>
@@ -591,7 +591,7 @@ export function SettingsView({
                             key={mb}
                             type="button"
                             onClick={() => handleApplyPreset(mb)}
-                            className="px-2.5 py-1 rounded-[5px] bg-[#f7f8fa] dark:bg-[#25283b] hover:bg-[#edeaf9] dark:hover:bg-[#343850] text-[#202631] dark:text-white text-[11px] font-medium border border-[#e7e9ef] dark:border-[#2a2d40] transition-colors"
+                            className="px-2.5 py-1 rounded-full g-field hover:bg-[#edeaf9] dark:hover:bg-[#343850] text-[#202631] dark:text-white text-[11px] font-medium border border-line transition-colors"
                           >
                             {mb} MB/s
                           </button>
@@ -607,7 +607,7 @@ export function SettingsView({
           {/* TAB 4: CONNECTION & ENGINE */}
           {activeSubTab === "connection" && (
             <div className="max-w-xl space-y-5 animate-fadeIn">
-              <div className="p-4 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-4">
+              <div className="p-4 g-card rounded-card border border-line space-y-4">
                 {/* Default Connections */}
                 <div>
                   <h3 className="text-[12px] font-bold text-[#202631] dark:text-white mb-1">
@@ -624,10 +624,10 @@ export function SettingsView({
                         key={n}
                         type="button"
                         onClick={() => setFormData({ ...formData, defaultConnections: n })}
-                        className={`px-3 py-1.5 rounded-[6px] text-[12px] font-semibold border transition-all ${
+                        className={`px-3 py-1.5 rounded-control text-[12px] font-semibold border transition-all ${
                           formData.defaultConnections === n
                             ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                            : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                            : "g-field text-[#202631] dark:text-white border-line"
                         }`}
                       >
                         {n} {lang === "en" ? "conns" : "koneksi"}
@@ -637,7 +637,7 @@ export function SettingsView({
                 </div>
 
                 {/* Max Concurrent Downloads */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+                <div className="pt-3 border-t border-line">
                   <div className="flex items-center justify-between mb-1">
                     <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
                       {t.maxActiveDownloads}
@@ -659,7 +659,7 @@ export function SettingsView({
                 </div>
 
                 {/* Network Proxy */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+                <div className="pt-3 border-t border-line">
                   <label htmlFor="network-proxy" className="block text-[12px] font-bold text-[#202631] dark:text-white mb-1">
                     Network Proxy
                   </label>
@@ -677,12 +677,12 @@ export function SettingsView({
                     placeholder="socks5://127.0.0.1:1080"
                     value={formData.networkProxy}
                     onChange={(e) => setFormData({ ...formData, networkProxy: e.target.value })}
-                    className="w-full px-3 py-1.5 rounded-[6px] text-[12px] bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border border-[#e7e9ef] dark:border-[#2a2d40] outline-none focus:border-[#6554c0]"
+                    className="w-full px-3 py-1.5 rounded-control text-[12px] g-field text-[#202631] dark:text-white border border-line outline-none focus:border-[#6554c0]"
                   />
                 </div>
 
                 {/* Auto Resume */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40] flex items-center justify-between">
+                <div className="pt-3 border-t border-line flex items-center justify-between">
                   <div>
                     <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
                       {t.autoResume}
@@ -702,7 +702,7 @@ export function SettingsView({
                 </div>
 
                 {/* Default Online Video Resolution */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+                <div className="pt-3 border-t border-line">
                   <h3 className="text-[12px] font-bold text-[#202631] dark:text-white mb-1">
                     {lang === "en" ? "Default Video Resolution" : "Resolusi Default Video Online"}
                   </h3>
@@ -722,10 +722,10 @@ export function SettingsView({
                         key={opt.id}
                         type="button"
                         onClick={() => setFormData({ ...formData, defaultVideoQuality: opt.id as any })}
-                        className={`py-1.5 px-2 rounded-[6px] text-[11px] font-semibold border text-center transition-all ${
+                        className={`py-1.5 px-2 rounded-control text-[11px] font-semibold border text-center transition-all ${
                           (formData.defaultVideoQuality || "best") === opt.id
                             ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                            : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                            : "g-field text-[#202631] dark:text-white border-line"
                         }`}
                       >
                         {opt.label}
@@ -735,7 +735,7 @@ export function SettingsView({
                 </div>
 
                 {/* Default Online Audio Quality */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40]">
+                <div className="pt-3 border-t border-line">
                   <h3 className="text-[12px] font-bold text-[#202631] dark:text-white mb-1">
                     {lang === "en" ? "Default Audio Quality (Bitrate)" : "Kualitas Default Audio MP3"}
                   </h3>
@@ -754,10 +754,10 @@ export function SettingsView({
                         key={opt.id}
                         type="button"
                         onClick={() => setFormData({ ...formData, defaultAudioQuality: opt.id as any })}
-                        className={`py-1.5 px-2 rounded-[6px] text-[11px] font-semibold border text-center transition-all ${
+                        className={`py-1.5 px-2 rounded-control text-[11px] font-semibold border text-center transition-all ${
                           (formData.defaultAudioQuality || "320") === opt.id
                             ? "bg-[#6554c0] text-white border-[#5a4ab0] shadow-sm"
-                            : "bg-[#f7f8fa] dark:bg-[#25283b] text-[#202631] dark:text-white border-[#e7e9ef] dark:border-[#2a2d40]"
+                            : "g-field text-[#202631] dark:text-white border-line"
                         }`}
                       >
                         {opt.label}
@@ -774,7 +774,7 @@ export function SettingsView({
           {/* TAB 5: POPUPS & NOTIFICATIONS */}
           {activeSubTab === "popups" && (
             <div className="max-w-xl space-y-5 animate-fadeIn">
-              <div className="p-4 bg-white dark:bg-[#1a1c29] rounded-[8px] border border-[#e7e9ef] dark:border-[#2a2d40] space-y-4">
+              <div className="p-4 g-card rounded-card border border-line space-y-4">
                 {/* Pre-download Dialog */}
                 <div className="flex items-center justify-between">
                   <div>
@@ -798,7 +798,7 @@ export function SettingsView({
                 </div>
 
                 {/* Notify on Start */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40] flex items-center justify-between">
+                <div className="pt-3 border-t border-line flex items-center justify-between">
                   <div>
                     <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
                       {t.notifyStart}
@@ -813,7 +813,7 @@ export function SettingsView({
                 </div>
 
                 {/* Notify on Complete */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40] flex items-center justify-between">
+                <div className="pt-3 border-t border-line flex items-center justify-between">
                   <div>
                     <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
                       {t.notifyDone}
@@ -830,7 +830,7 @@ export function SettingsView({
                 </div>
 
                 {/* Action on Complete */}
-                <div className="pt-3 border-t border-[#e7e9ef] dark:border-[#2a2d40] space-y-2">
+                <div className="pt-3 border-t border-line space-y-2">
                   <h3 className="text-[12px] font-bold text-[#202631] dark:text-white">
                     {t.actionAfterComplete}
                   </h3>

@@ -7,7 +7,9 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
+      borderRadius: { control: "12px", card: "18px", pane: "24px", dialog: "28px" },
       colors: {
+        line: "var(--line)",
         brand: {
           50: "#eff6ff",
           500: "#3b82f6",

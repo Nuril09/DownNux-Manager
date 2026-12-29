@@ -31,7 +31,7 @@ export function MediaProgress({ task, lang }: { task: Task; lang: Lang }) {
           </span>
         )}
       </div>
-      <div className="h-[7px] bg-[#eceaf4] dark:bg-[#252838] rounded-[3px] overflow-hidden">
+      <div className="h-[7px] g-track rounded-[3px] overflow-hidden">
         <div className="h-full bg-[#6554c0] dark:bg-[#8b7ce0] transition-all duration-300" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5]">
