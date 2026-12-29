@@ -22,6 +22,11 @@ export interface Task {
   speed: number;
   connections: number;
   activeConnections: number;
+  /** Diunduh yt-dlp, jadi tidak dibagi per rentang byte. */
+  isMedia: boolean;
+  /** Segmen stream HLS/DASH; 0 jika video berupa satu file. */
+  fragmentsDone: number;
+  fragmentCount: number;
   source: "manual" | "browser" | "clipboard" | "cli";
   retryCount: number;
   nextRetryAt: number | null;

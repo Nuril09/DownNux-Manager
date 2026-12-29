@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Task } from "../App";
 import { type Lang } from "../i18n";
+import { MediaProgress } from "./MediaProgress";
 
 interface DownloadDetailModalProps {
   task: Task;
@@ -311,7 +312,8 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                 {lang === "en" ? "CONNECTIONS" : "KONEKSI AKTIF"}
               </span>
               <span className="text-[15px] font-bold text-[#202631] dark:text-white mt-0.5 block">
-                {task.activeConnections || 0} / {task.connections || 8}
+                {task.activeConnections || 0}
+                {!task.isMedia && ` / ${task.connections || 8}`}
               </span>
             </div>
 
@@ -337,7 +339,11 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>{lang === "en" ? "Dynamic Segment & Pieces Map" : "Peta Alokasi Segmen Dinamis"}</span>
+            <span>
+              {task.isMedia
+                ? (lang === "en" ? "Media Download" : "Unduhan Media")
+                : (lang === "en" ? "Dynamic Segment & Pieces Map" : "Peta Alokasi Segmen Dinamis")}
+            </span>
           </button>
 
           <button
@@ -370,7 +376,8 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
         {/* Tab Content */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
           {/* TAB 1: DYNAMIC SEGMENT & PIECE MAP */}
-          {activeTab === "segments" && (
+          {activeTab === "segments" && task.isMedia && <MediaProgress task={task} lang={lang} />}
+          {activeTab === "segments" && !task.isMedia && (
             <div className="space-y-4">
               <div>
                 <div className="flex items-center justify-between text-[11px] mb-2 font-medium">

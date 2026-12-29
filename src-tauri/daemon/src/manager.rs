@@ -501,6 +501,7 @@ impl Manager {
         let live = &mut e.live;
         live.speed = s.speed;
         live.active_connections = s.connections;
+        (live.fragments_done, live.fragment_count) = s.fragments;
         live.speed_history.push(s.speed);
         if live.speed_history.len() > HISTORY_LEN {
             live.speed_history.remove(0);
@@ -674,7 +675,11 @@ fn index(inner: &Inner, id: &str) -> RpcResult<usize> {
 }
 
 fn public(e: &Entry) -> PublicTask<'_> {
-    PublicTask { task: &e.task, live: &e.live }
+    PublicTask {
+        task: &e.task,
+        live: &e.live,
+        is_media: crate::engine::uses_ytdlp(&e.task.url, e.task.headers.as_ref()),
+    }
 }
 
 fn label(s: Status) -> String {

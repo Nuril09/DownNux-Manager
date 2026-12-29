@@ -172,6 +172,8 @@ pub struct StoredTask {
 pub struct Live {
     pub speed: u64,
     pub active_connections: u32,
+    pub fragments_done: u32,
+    pub fragment_count: u32,
     pub next_retry_at: Option<i64>,
     pub is_torrent: bool,
     pub upload_speed: u64,
@@ -184,11 +186,14 @@ pub struct Live {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PublicTask<'a> {
     #[serde(flatten)]
     pub task: &'a StoredTask,
     #[serde(flatten)]
     pub live: &'a Live,
+    /// Diunduh yt-dlp, jadi tidak dibagi per rentang byte seperti file biasa.
+    pub is_media: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -239,6 +244,8 @@ pub struct JobStatus {
     pub completed: u64,
     pub speed: u64,
     pub connections: u32,
+    /// Segmen stream: (selesai, jumlah). (0, 0) jika bukan stream bersegmen.
+    pub fragments: (u32, u32),
     pub path: String,
     /// Path hasil akhir; mengalahkan nama file yang tercatat.
     pub final_path: Option<String>,

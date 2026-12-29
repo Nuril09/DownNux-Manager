@@ -327,6 +327,7 @@ fn parse_status(s: &Value) -> JobStatus {
         completed: num(&s["completedLength"]),
         speed: num(&s["downloadSpeed"]),
         connections: num(&s["connections"]),
+        fragments: (0, 0),
         path: path.or(s["bittorrent"]["info"]["name"].as_str()).unwrap_or("").to_owned(),
         final_path: None,
         error: (state == JobState::Error).then(|| {

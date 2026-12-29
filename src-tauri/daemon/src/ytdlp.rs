@@ -130,6 +130,7 @@ struct Run {
     args: Vec<OsString>,
     cookie: Option<String>,
     cookie_first: bool,
+    parallel: u32,
     track: Option<Track>,
 }
 
@@ -293,6 +294,10 @@ impl YtDlp {
         // Stream dan halaman biasa sering menolak permintaan tanpa identitas browser yang sama.
         let known_site = media::site_domain(&url).is_some() || track.is_some();
         let mut args = self.format_args(&url, dir, &name, audio, h);
+        let parallel = self.parallel(&url, spec.connections);
+        if parallel > 1 {
+            args.extend(["-N".into(), parallel.to_string().into()]);
+        }
         if !known_site {
             for (flag, v) in [("--referer", &h.referer), ("--user-agent", &h.user_agent)] {
                 if let Some(v) = v {
@@ -301,7 +306,7 @@ impl YtDlp {
             }
         }
         let cookie = h.cookie.clone().filter(|c| !c.is_empty() && track.is_none());
-        let run = Run { url, args, cookie_first: cookie.is_some() && !known_site, cookie, track };
+        let run = Run { url, args, parallel, cookie_first: cookie.is_some() && !known_site, cookie, track };
         let this = self.clone();
         tokio::spawn(async move {
             this.run(&job, run).await;
@@ -310,11 +315,22 @@ impl YtDlp {
         Ok(id)
     }
 
+    /// Jumlah segmen stream yang diunduh bersamaan. Tidak berpengaruh pada video berupa satu file.
+    fn parallel(&self, url: &str, connections: u32) -> u32 {
+        // YouTube cepat membatasi jaringan yang membuka banyak koneksi. Batas kecepatan yt-dlp berlaku
+        // per segmen, jadi unduhan paralel akan melampauinya.
+        if media::is_youtube(url) || self.settings.get().speed_limit() > 0 {
+            1
+        } else {
+            connections.clamp(1, 16)
+        }
+    }
+
     fn format_args(&self, url: &str, dir: &Path, name: &str, audio: bool, h: &RequestHeaders) -> Vec<OsString> {
         let mut a: Vec<OsString> = [
             "--newline",
             "--progress-template",
-            "P:%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s:%(progress.speed)s",
+            "P:%(progress.downloaded_bytes)s/%(progress.total_bytes,progress.total_bytes_estimate)s:%(progress.speed)s:%(progress.fragment_index)s/%(progress.fragment_count)s",
             "--print",
             "after_move:FINAL:%(filepath)s",
             "--no-quiet",
@@ -428,7 +444,7 @@ impl YtDlp {
             let mut r = BufReader::new(stdout);
             let mut line = Vec::new();
             while r.read_until(b'\n', &mut line).await.is_ok_and(|n| n > 0) {
-                parse_line(String::from_utf8_lossy(&line).trim(), &mut job.status.lock().unwrap());
+                parse_line(String::from_utf8_lossy(&line).trim(), run.parallel, &mut job.status.lock().unwrap());
                 line.clear();
             }
         };
@@ -530,14 +546,15 @@ fn fail(job: &Job, error: JobError) {
     s.state = JobState::Error;
 }
 
-fn parse_line(line: &str, s: &mut JobStatus) {
+fn parse_line(line: &str, parallel: u32, s: &mut JobStatus) {
     if let Some(p) = line.strip_prefix("FINAL:") {
         s.path = p.to_owned();
         s.final_path = Some(p.to_owned());
         return;
     }
-    // P:12345/67890:54321, dengan "NA" untuk nilai yang belum diketahui.
-    let Some((sizes, speed)) = line.strip_prefix("P:").and_then(|l| l.split_once(':')) else { return };
+    // P:12345/67890:54321:3/24, dengan "NA" untuk nilai yang belum diketahui.
+    let mut parts = line.strip_prefix("P:").unwrap_or_default().split(':');
+    let (Some(sizes), Some(speed)) = (parts.next(), parts.next()) else { return };
     let Some((done, total)) = sizes.split_once('/') else { return };
     let num = |v: &str| v.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0).map(|n| n.round() as u64);
     if let Some(n) = num(done).filter(|n| *n > 0) {
@@ -549,6 +566,10 @@ fn parse_line(line: &str, s: &mut JobStatus) {
     if let Some(n) = num(speed) {
         s.speed = n;
     }
+    let fragments = parts.next().and_then(|f| f.split_once('/')).and_then(|(i, n)| Some((i.parse().ok()?, n.parse().ok()?)));
+    s.fragments = fragments.unwrap_or_default();
+    let (done, count) = s.fragments;
+    s.connections = count.saturating_sub(done).clamp(1, parallel);
 }
 
 #[cfg(test)]
@@ -610,9 +631,14 @@ mod tests {
     #[test]
     fn reads_progress() {
         let mut s = JobStatus::default();
-        parse_line("P:1024/2048.7:512.4", &mut s);
-        parse_line("P:NA/NA:NA", &mut s);
+        parse_line("P:1024/2048.7:512.4:3/24", 8, &mut s);
         assert_eq!((s.completed, s.total, s.speed), (1024, 2049, 512));
+        assert_eq!((s.fragments, s.connections), ((3, 24), 8));
+        parse_line("P:NA/NA:NA:22/24", 8, &mut s);
+        assert_eq!((s.completed, s.connections), (1024, 2));
+        // Satu file utuh: selalu satu koneksi.
+        parse_line("P:1/2:3:NA/NA", 8, &mut s);
+        assert_eq!((s.fragments, s.connections), ((0, 0), 1));
     }
 
     #[test]
@@ -628,5 +654,10 @@ mod tests {
         assert!(kick.contains(&"bestaudio/worst".into()) && kick.contains(&"!is_live".into()));
         let yt = args("https://youtu.be/1");
         assert!(yt.contains(&"bestaudio/best".into()) && !yt.contains(&"!is_live".into()));
+
+        assert_eq!(y.parallel("https://kick.com/xqc/videos/1", 8), 8);
+        for url in ["https://youtu.be/1", "https://music.youtube.com/watch?v=1", "ytsearch1:lagu"] {
+            assert_eq!(y.parallel(url, 8), 1, "{url}");
+        }
     }
 }

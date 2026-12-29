@@ -36,6 +36,10 @@ pub fn is_audio_only_site(url: &str) -> bool {
     match_host(url, AUDIO_HOSTS).is_some()
 }
 
+pub fn is_youtube(url: &str) -> bool {
+    url.starts_with("ytsearch") || site_domain(url).is_some_and(|d| d.starts_with("youtu"))
+}
+
 pub fn is_kick(url: &str) -> bool {
     site_domain(url) == Some("kick.com")
 }

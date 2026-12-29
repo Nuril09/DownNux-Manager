@@ -22,6 +22,9 @@ class StreamServer {
   offline = false;
   delayMs = 0;
   segments = 0;
+  private inFlight = 0;
+  /** Segmen terbanyak yang pernah diminta bersamaan. */
+  peak = 0;
   /** URL penuh yang diminta lewat proxy. */
   proxied: string[] = [];
   base = "";
@@ -40,7 +43,9 @@ class StreamServer {
       if (url.pathname.startsWith("/private/") && !/sesi=ok/.test(req.headers.cookie ?? "")) return void res.writeHead(403).end();
       if (name.endsWith(".ts")) {
         this.segments++;
+        this.peak = Math.max(this.peak, ++this.inFlight);
         await sleep(this.delayMs);
+        this.inFlight--;
       }
       const f = path.join(src, name);
       if (!fs.existsSync(f)) return void res.writeHead(404).end();
@@ -146,6 +151,24 @@ describe("video", { skip, concurrency: true }, () => {
     assert.deepEqual(fs.readdirSync(d.dl).sort(), [...names].sort());
     assertVideo(d.file("sama.mp4"));
     assertVideo(d.file("sama (2).mp4"));
+  });
+
+  it("segmen diunduh paralel dan dilaporkan apa adanya, kecuali kecepatan dibatasi", async () => {
+    const { s, d } = await setup();
+    s.delayMs = 400;
+    const a = await d.add(`${s.base}/v/master.m3u8`, { filename: "paralel.mp4", connections: 6 });
+    const live = await d.until(a.id, (t) => t.fragmentsDone > 0 || finished(t));
+    assert.deepEqual([live.isMedia, live.fragmentCount], [true, 24]);
+    assert.ok(live.activeConnections > 1 && live.activeConnections <= 6, String(live.activeConnections));
+    await d.finish(a.id);
+    assertVideo(d.file("paralel.mp4"));
+    assert.ok(s.peak > 1 && s.peak <= 6, `paralel: ${s.peak}`);
+
+    s.peak = s.delayMs = 0;
+    await d.call("settings.update", { speedLimiterEnabled: true, speedLimitBytesPerSec: 50_000_000 });
+    await d.finish((await d.add(`${s.base}/v/master.m3u8`, { filename: "terbatas.mp4", connections: 6 })).id);
+    assertVideo(d.file("terbatas.mp4"));
+    assert.equal(s.peak, 1);
   });
 
   it("batal membersihkan file sementara", async () => {

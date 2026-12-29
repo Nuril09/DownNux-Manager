@@ -41,6 +41,7 @@ import { isAudioOnlySite, isMediaUrl as isMediaLink } from "@downnux/shared/medi
 import { SettingsView, type SettingsData } from "./components/SettingsView";
 import { SchedulerView, type ScheduleConfigData } from "./components/SchedulerView";
 import { DownloadDetailModal } from "./components/DownloadDetailModal";
+import { MediaProgress } from "./components/MediaProgress";
 import { UpdateModal, type UpdateInfo } from "./components/UpdateModal";
 
 export interface Task {
@@ -58,6 +59,9 @@ export interface Task {
   updatedAt: number;
   error?: { code: string; message: string } | null;
 
+  isMedia?: boolean;
+  fragmentsDone?: number;
+  fragmentCount?: number;
   isTorrent?: boolean;
   uploadSpeed?: number;
   uploadBytes?: number;
@@ -1878,7 +1882,9 @@ export function App() {
                           <p className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase tracking-wide">
                             {selectedTask.isTorrent
                               ? (lang === "en" ? "BITTORRENT SWARM" : "SWARM BITTORRENT")
-                              : (lang === "en" ? "PROGRESS PER CONNECTION" : "PROGRES PER KONEKSI")}
+                              : selectedTask.isMedia
+                                ? (lang === "en" ? "MEDIA DOWNLOAD" : "UNDUHAN MEDIA")
+                                : (lang === "en" ? "PROGRESS PER CONNECTION" : "PROGRES PER KONEKSI")}
                           </p>
                           {selectedTask.isTorrent && (
                             <span className="text-[10px] text-[#218163] dark:text-[#38d49a] font-medium flex items-center gap-1">
@@ -1909,6 +1915,8 @@ export function App() {
                               />
                             </div>
                           </div>
+                        ) : selectedTask.isMedia ? (
+                          <MediaProgress task={selectedTask} lang={lang} />
                         ) : (
                           <div className="grid grid-cols-4 gap-x-4 gap-y-2">
                             {Array.from({ length: selectedTask.connections || 8 }).map((_, idx) => (
