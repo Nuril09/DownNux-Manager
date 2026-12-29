@@ -102,7 +102,7 @@ export function UpdateModal({
                   DownNux Manager
                 </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded g-active text-[#6554c0] dark:text-[#a79be8] font-bold">
-                  v{updateInfo?.currentVersion || "0.0.8"}
+                  v{updateInfo?.currentVersion || "0.1.0"}
                 </span>
               </div>
               <div className="text-[11px] mt-1 text-[#6e7685] dark:text-[#9ea4b5]">

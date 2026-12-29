@@ -209,7 +209,7 @@ export function SettingsView({
             {t.settingsTitle}
           </h2>
           <span className="text-[10px] text-[#6554c0] g-active dark:text-[#a79be8] px-2 py-0.5 rounded font-semibold">
-            DownNux Engine · v0.0.8
+            DownNux Engine · v0.1.0 Beta
           </span>
         </div>
 

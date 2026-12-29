@@ -113,13 +113,6 @@ jobs:
         with:
           name: DownNux-Windows-exe
           path: src-tauri/target/release/bundle/nsis/*.exe
-      - name: Publish Windows .exe to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: src-tauri/target/release/bundle/nsis/*.exe
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-macos-dmg:
     name: Build macOS .dmg (Disk Image)
@@ -185,13 +178,6 @@ jobs:
         with:
           name: DownNux-macOS-dmg
           path: src-tauri/target/release/bundle/dmg/*.dmg
-      - name: Publish macOS .dmg to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: src-tauri/target/release/bundle/dmg/*.dmg
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-linux-deb:
     name: Build Linux .deb & AppImage
@@ -257,16 +243,6 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage
             dist/downnux-manager_*_amd64.deb
             dist/downnux-manager_*_linux_x64.tar.gz
-      - name: Publish Linux Packages to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            src-tauri/target/release/bundle/deb/*.deb
-            src-tauri/target/release/bundle/appimage/*.AppImage
-            dist/downnux-manager_*_linux_x64.tar.gz
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-extension-zip:
     name: Package Browser Extension (.zip)
@@ -288,10 +264,32 @@ jobs:
         with:
           name: DownNux-Browser-Extension
           path: dist/downnux-extension_*.zip
-      - name: Publish Browser Extension to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  # Rilis dibuat sekali, setelah semua paket jadi, supaya pengguna tidak melihat rilis yang belum lengkap.
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows-exe, build-macos-dmg, build-linux-deb, build-extension-zip]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download all packages
+        uses: actions/download-artifact@v4
+        with:
+          path: files
+      - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/downnux-extension_*.zip
+          name: DownNux Manager ${{ github.ref_name }} (Beta)
+          body_path: .github/release-notes/${{ github.ref_name }}.md
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            files/**/*.exe
+            files/**/*.dmg
+            files/**/DownNux*.deb
+            files/**/*.AppImage
+            files/**/*_linux_x64.tar.gz
+            files/**/downnux-extension_*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

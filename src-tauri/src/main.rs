@@ -2,7 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -14,6 +14,41 @@ fn is_daemon_running() -> bool {
         TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
     } else {
         false
+    }
+}
+
+/// One small HTTP request to the local daemon; returns the raw response.
+fn daemon_rpc(method: &str) -> Option<String> {
+    let addr = "127.0.0.1:44990".parse::<SocketAddr>().ok()?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+    stream.set_read_timeout(Some(Duration::from_secs(3))).ok()?;
+    let body = format!(r#"{{"id":1,"method":"{method}","params":{{}}}}"#);
+    write!(
+        stream,
+        "POST /api/rpc HTTP/1.1\r\nHost: 127.0.0.1:44990\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .ok()?;
+    let mut out = Vec::new();
+    let _ = stream.read_to_end(&mut out);
+    Some(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// After an update the previous version's daemon may still be running. Ask it to stop so ours can start.
+fn stop_outdated_daemon(log_path: &Path) {
+    let Some(reply) = daemon_rpc("ping") else { return };
+    let ours = format!(r#""version":"{}""#, env!("CARGO_PKG_VERSION"));
+    // Only act on a reply that is clearly from a DownNux daemon.
+    if !reply.contains(r#""protocol":"#) || reply.contains(&ours) {
+        return;
+    }
+    write_boot_log(log_path, "[DownNux] Another version of the daemon is running, asking it to stop");
+    let _ = daemon_rpc("daemon.shutdown");
+    for _ in 0..40 {
+        if !is_daemon_running() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(250));
     }
 }
 
@@ -77,6 +112,7 @@ fn start_daemon_if_needed(app: &tauri::AppHandle) {
     // Start fresh boot log for this launch
     let _ = fs::write(&log_path, "");
 
+    stop_outdated_daemon(&log_path);
     if is_daemon_running() {
         write_boot_log(&log_path, "[DownNux] Daemon is already running on 127.0.0.1:44990");
         return;

@@ -1,6 +1,6 @@
 [package]
 name = "downnux-daemon"
-version = "0.0.8"
+version = "0.1.0"
 description = "DownNux Manager background daemon"
 license = "GPL-3.0"
 edition = "2021"
