@@ -161,6 +161,7 @@ export function App() {
   const [daemonError, setDaemonError] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasksLoaded, setTasksLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -718,6 +719,7 @@ export function App() {
         if (json.result && Array.isArray(json.result)) {
           const list: Task[] = json.result;
           setTasks(list);
+          setTasksLoaded(true);
 
           // Auto popup standalone inspector when ANY new download starts
           if (!isStandalone) {
@@ -997,10 +999,14 @@ export function App() {
         />
       );
     }
+    // Daftar sudah diterima tapi tugasnya tidak ada: sudah dihapus, jadi tidak ada yang perlu ditunggu.
+    const message = tasksLoaded
+      ? (lang === "en" ? "This download is no longer in the list." : "Unduhan ini sudah tidak ada di daftar.")
+      : daemonError || (lang === "en" ? "Connecting to download stream..." : "Menghubungkan ke aliran unduhan...");
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#f7f8fa] dark:bg-[#12131f] text-[#202631] dark:text-white p-6 select-none">
-        <Loader2 className="w-8 h-8 text-[#6554c0] animate-spin mb-3" />
-        <p className="text-[13px] font-semibold">{lang === "en" ? "Connecting to download stream..." : "Menghubungkan ke aliran unduhan..."}</p>
+        {!tasksLoaded && <Loader2 className="w-8 h-8 text-[#6554c0] animate-spin mb-3" />}
+        <p role="status" className="text-[13px] font-semibold text-center">{message}</p>
         <span className="text-[11px] text-[#6e7685] dark:text-[#888e9e] mt-1 font-mono">Task ID: {standaloneInspectId}</span>
         <button
           onClick={closeCurrentWindow}
