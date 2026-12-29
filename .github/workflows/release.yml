@@ -265,11 +265,11 @@ jobs:
           name: DownNux-Browser-Extension
           path: dist/downnux-extension_*.zip
 
-  # Rilis dibuat sekali, setelah semua paket jadi, supaya pengguna tidak melihat rilis yang belum lengkap.
+  # Rilis terbit setelah paket Windows, Linux, dan ekstensi jadi. macOS menyusul karena antrean mesinnya sering lama.
   publish-release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-windows-exe, build-macos-dmg, build-linux-deb, build-extension-zip]
+    needs: [build-windows-exe, build-linux-deb, build-extension-zip]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -286,10 +286,26 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             files/**/*.exe
-            files/**/*.dmg
             files/**/DownNux*.deb
             files/**/*.AppImage
             files/**/*_linux_x64.tar.gz
             files/**/downnux-extension_*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-macos:
+    name: Add macOS .dmg to Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos-dmg, publish-release]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DownNux-macOS-dmg
+          path: files
+      - uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
+          files: files/**/*.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
