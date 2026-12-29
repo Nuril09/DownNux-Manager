@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nuril09/DownNux-Manager/releases/latest"><img src="https://img.shields.io/badge/Release-v0.0.8-6554c0?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/Nuril09/DownNux-Manager/releases/latest"><img src="https://img.shields.io/badge/Release-v0.1.0%20beta-6554c0?style=flat-square" alt="Version"></a>
   <a href="https://downnux-manager.vercel.app"><img src="https://img.shields.io/badge/Website-downnux--manager.vercel.app-10b981?style=flat-square" alt="Official Website"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="License GPL-3.0"></a>
   <a href="#"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-informational?style=flat-square" alt="Platforms"></a>
@@ -19,7 +19,19 @@
 
 ---
 
-## What's New in v0.0.8
+## What's New in v0.1.0 (Beta)
+
+* **New look**: a liquid glass theme in light and dark, with its own title bar on Windows and Linux.
+* **Rust engine**: the background service, command line, and browser link are rewritten in Rust. Node.js no longer runs in the background; it is only bundled for yt-dlp.
+* **More video sources**: HLS and DASH streams, Kick links, and sites that need your browser login.
+* **Faster streams**: segments of a video stream download in parallel. Regular YouTube videos still use one connection.
+* **Update yt-dlp from Settings** when a site stops working.
+* **Real numbers on screen**: downloaded pieces, recorded speed, free disk space, and browser connection status.
+* **Security**: websites can no longer send commands to DownNux through your browser.
+
+> **Updating from 0.0.8**: install over the old version, then replace the browser extension with `downnux-extension_0.1.0.zip` and reload it. Your download list and settings are kept.
+
+### Previous: v0.0.8
 
 > **Audio & Browser Extension Update**: Adds Spotify Track/Episode, SoundCloud, and Bandcamp MP3 downloading with embedded ID3 metadata + album artwork, live format size estimation, and Browser Extension v0.0.8.
 
@@ -75,7 +87,7 @@ Engineered and maintained by [**HoodTech**](https://hoodtech.my.id/).
       <img src="docs/assets/feature-inspector.png" alt="Floating Chunk Visualizer" width="100%" style="border-radius: 6px;" />
       <br>
       <strong>Dynamic Chunk Allocation Visualizer</strong><br>
-      A standalone floating progress window inspired by IDM. Displays a 32-segment real-time chunk map, active connection threads, transfer speeds, and remaining time.
+      A standalone floating progress window inspired by IDM. Displays a live map of the file's pieces, active connections, transfer speed, and remaining time.
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/feature-add-modal.png" alt="Smart Link Inspector" width="100%" style="border-radius: 6px;" />
@@ -119,15 +131,15 @@ Engineered and maintained by [**HoodTech**](https://hoodtech.my.id/).
 
 Download the official NSIS installer. All dependencies (`downnuxd.exe`, `aria2c.exe`, `yt-dlp.exe`, `ffmpeg.exe`, and the `node.exe` that yt-dlp needs for YouTube) are bundled automatically:
 
-1. Download [**DownNux.Manager_0.0.8_x64-setup.exe**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_x64-setup.exe).
+1. Download [**DownNux.Manager_0.1.0_x64-setup.exe**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_x64-setup.exe).
 2. Double-click the installer and complete the setup.
 3. Launch DownNux Manager from the Start Menu or desktop shortcut.
 
 ---
 
-### macOS (Apple Silicon & Intel) — Disk Image
+### macOS (Apple Silicon) — Disk Image
 
-1. Download [**DownNux.Manager_0.0.8_aarch64.dmg**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_aarch64.dmg) (Apple Silicon).
+1. Download [**DownNux.Manager_0.1.0_aarch64.dmg**](https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_aarch64.dmg) (Apple Silicon).
 2. Open the `.dmg` file and drag **DownNux Manager** into your `/Applications` folder.
 3. Open DownNux Manager from Launchpad or Spotlight.
 
@@ -139,17 +151,17 @@ Download the official NSIS installer. All dependencies (`downnuxd.exe`, `aria2c.
 
 ```bash
 # 1. Download the latest .deb package
-wget https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_amd64.deb
+wget https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_amd64.deb
 
 # 2. Install using apt (resolves system dependencies automatically)
-sudo apt install ./DownNux.Manager_0.0.8_amd64.deb
+sudo apt install ./DownNux.Manager_0.1.0_amd64.deb
 ```
 
 #### Option B: Standalone Linux AppImage
 
 ```bash
-chmod +x DownNux.Manager_0.0.8_amd64.AppImage
-./DownNux.Manager_0.0.8_amd64.AppImage
+chmod +x DownNux.Manager_0.1.0_amd64.AppImage
+./DownNux.Manager_0.1.0_amd64.AppImage
 ```
 
 ---
@@ -166,7 +178,7 @@ The browser extension allows DownNux to intercept file downloads automatically a
    ```
    DownNux-Manager/apps/extension
    ```
-4. The extension icon will appear in your toolbar and the DownNux sidebar will show `Browser Connected`.
+4. The extension icon will appear in your toolbar and the DownNux sidebar will show `Browser connected`.
 
 ### Mozilla Firefox
 
@@ -187,7 +199,7 @@ The browser extension allows DownNux to intercept file downloads automatically a
 * **Via Browser**: Click any download link in your browser; the extension relays it directly to DownNux with session cookies and referrers intact.
 
 ### 2. Monitoring Progress
-* When a download starts, the **Floating Inspector** opens automatically showing 32 chunk allocations and real-time speed.
+* When a download starts, the **Floating Inspector** opens automatically showing the file's pieces and real-time speed.
 * To reopen the inspector at any time, click the **Inspect** button or the **Play** button on any active row.
 
 ### 3. Managing Downloads

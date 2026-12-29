@@ -58,8 +58,8 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
               </span>
               <span>
                 {lang === "en"
-                  ? "Standalone Windows & macOS Engine · See what's new"
-                  : "Engine Mandiri Windows & macOS · Lihat pembaruan"}
+                  ? "Beta · New look and Rust engine · See what's new"
+                  : "Beta · Tampilan baru dan mesin Rust · Lihat pembaruan"}
               </span>
             </motion.a>
 
@@ -203,7 +203,7 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
             >
               <img
                 src="./assets/downnux-hero.png"
-                alt="DownNux Manager desktop interface showcase on Ubuntu Linux"
+                alt="DownNux Manager main window with the liquid glass theme"
                 width={920}
                 height={590}
                 fetchPriority="high"
@@ -223,7 +223,7 @@ export function HeroSection({ theme, lang }: HeroSectionProps) {
                 }}
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>daemon: active (systemd --user)</span>
+                <span>background service: active</span>
               </motion.div>
             </motion.div>
           </motion.div>

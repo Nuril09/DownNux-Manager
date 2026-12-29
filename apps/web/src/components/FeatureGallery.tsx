@@ -18,20 +18,20 @@ export function FeatureGallery({ theme, lang }: FeatureGalleryProps) {
         id: "Jendela Melayang Pemantau Progres",
       },
       tagline: {
-        en: "Dedicated 32-segment real-time chunk allocation map and active thread telemetry.",
-        id: "Peta alokasi 32-segmen real-time dan telemetri koneksi aktif mandiri.",
+        en: "A live map of the file's pieces, with speed, connections, and time left.",
+        id: "Peta langsung potongan file, lengkap dengan kecepatan, koneksi, dan sisa waktu.",
       },
       image: "./assets/feature-inspector.png",
       bullets: {
         en: [
           "Detached compact window inspired by IDM workflow",
-          "Visualizes active connection threads and dynamic chunk allocations",
+          "Shows which pieces of the file are already saved",
           "Real-time transfer speed sparkline and estimated completion time",
           "Single-instance deduplication: clicking inspect brings the window forward without duplicates",
         ],
         id: [
           "Jendela melayang terpisah terinspirasi dari kemudahan IDM",
-          "Visualisasi thread koneksi aktif dan alokasi chunk dinamis",
+          "Menunjukkan bagian file mana yang sudah tersimpan",
           "Grafik kecepatan transfer real-time dan perkiraan waktu tersisa",
           "Deduplikasi jendela: klik tombol inspeksi membawa jendela ke depan tanpa membuat pop-up ganda",
         ],
@@ -50,13 +50,13 @@ export function FeatureGallery({ theme, lang }: FeatureGalleryProps) {
       image: "./assets/feature-add-modal.png",
       bullets: {
         en: [
-          "Auto-detects online video links from YouTube, Shorts, TikTok, Vimeo, and X",
+          "Auto-detects online video links from YouTube, Shorts, TikTok, Kick, Vimeo, and X",
           "Video Resolution Selector: Best (Auto), 1080p FHD, 720p HD, and 480p SD",
           "Audio Bitrate Presets: 320 kbps Studio, 192 kbps HQ, and 128 kbps Fast CBR",
           "Universal compatibility: forces H.264 + AAC + faststart so videos play on WhatsApp and Gmail without corruption",
         ],
         id: [
-          "Otomatis mendeteksi link video dari YouTube, Shorts, TikTok, Vimeo, dan X",
+          "Otomatis mendeteksi link video dari YouTube, Shorts, TikTok, Kick, Vimeo, dan X",
           "Pilihan resolusi video: Terbaik (Otomatis), 1080p FHD, 720p HD, dan 480p SD",
           "Pilihan kualitas audio: 320 kbps Studio, 192 kbps HQ, dan 128 kbps Cepat",
           "Kompatibilitas universal: format H.264 + AAC + faststart agar video 100% aman diputar di WhatsApp dan Gmail",
@@ -116,8 +116,8 @@ export function FeatureGallery({ theme, lang }: FeatureGalleryProps) {
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#4b5563] dark:text-[#a0a8c2]">
             {lang === "en"
-              ? "Every screen is designed for speed and clarity. No fake mockups: explore real application views below."
-              : "Setiap tampilan dirancang untuk kecepatan dan kepraktisan. Bukan sekadar mockup: jelajahi tampilan asli aplikasi di bawah ini."}
+              ? "Every screen is designed for speed and clarity. Real app screens below, shown with sample downloads."
+              : "Setiap tampilan dirancang untuk kecepatan dan kepraktisan. Tampilan asli aplikasi di bawah ini memakai contoh unduhan."}
           </p>
         </motion.div>
 

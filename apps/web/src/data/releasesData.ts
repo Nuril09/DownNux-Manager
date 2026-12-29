@@ -13,9 +13,9 @@ export interface ReleaseAsset {
   };
 }
 
-export const CURRENT_VERSION = "0.0.8";
+export const CURRENT_VERSION = "0.1.0";
 export const GITHUB_REPO_URL = "https://github.com/Nuril09/DownNux-Manager";
-export const RELEASES_PAGE_URL = "https://github.com/Nuril09/DownNux-Manager/releases/tag/v0.0.8";
+export const RELEASES_PAGE_URL = "https://github.com/Nuril09/DownNux-Manager/releases/tag/v0.1.0";
 
 export interface ChangelogEntry {
   version: string;
@@ -34,9 +34,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_DATA: ChangelogEntry[] = [
   {
+    version: "0.1.0",
+    date: "December 2026",
+    badge: "Latest · Beta",
+    title: {
+      en: "New Look, Rust Engine & Faster Streams",
+      id: "Tampilan Baru, Mesin Rust & Stream Lebih Cepat",
+    },
+    highlights: {
+      en: [
+        "New look: a liquid glass theme in light and dark, with its own title bar on Windows and Linux.",
+        "Rust engine: the background service, command line, and browser link are rewritten in Rust. Node.js no longer runs in the background.",
+        "More video sources: HLS and DASH streams, Kick links, and sites that need your browser login.",
+        "Faster streams: segments of a video stream download in parallel. Regular YouTube videos still use one connection.",
+        "Update yt-dlp from Settings when a site stops working.",
+        "Security: websites can no longer send commands to DownNux through your browser."
+      ],
+      id: [
+        "Tampilan baru: tema liquid glass terang dan gelap, dengan bilah jendela sendiri di Windows dan Linux.",
+        "Mesin Rust: layanan latar belakang, perintah terminal, dan penghubung browser ditulis ulang dengan Rust. Node.js tidak lagi berjalan di latar belakang.",
+        "Sumber video bertambah: stream HLS dan DASH, link Kick, dan situs yang butuh login browser.",
+        "Stream lebih cepat: segmen video stream diunduh paralel. Video YouTube biasa tetap memakai satu koneksi.",
+        "Perbarui yt-dlp dari Pengaturan saat sebuah situs berhenti berfungsi.",
+        "Keamanan: situs web tidak bisa lagi mengirim perintah ke DownNux lewat browser."
+      ]
+    },
+    tagUrl: "https://github.com/Nuril09/DownNux-Manager/releases/tag/v0.1.0"
+  },
+  {
     version: "0.0.8",
     date: "November 2026",
-    badge: "Latest Stable",
     title: {
       en: "Spotify Audio Extraction, Extension v0.0.8 & Live Size Estimates",
       id: "Unduh Audio Spotify, Ekstensi v0.0.8 & Estimasi Ukuran Live",
@@ -138,113 +165,87 @@ export const RELEASE_ASSETS: ReleaseAsset[] = [
   // Linux Packages
   {
     id: "linux-deb",
-    name: "DownNux.Manager_0.0.8_amd64.deb",
+    name: "DownNux.Manager_0.1.0_amd64.deb",
     label: "Debian / Ubuntu Package (.deb)",
     os: "linux",
     format: "deb",
-    size: "52.7 MB",
+    size: "56.0 MB",
     recommended: true,
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_amd64.deb",
+    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_amd64.deb",
     instructions: {
-      en: "sudo apt install ./DownNux.Manager_0.0.8_amd64.deb",
-      id: "sudo apt install ./DownNux.Manager_0.0.8_amd64.deb",
+      en: "sudo apt install ./DownNux.Manager_0.1.0_amd64.deb",
+      id: "sudo apt install ./DownNux.Manager_0.1.0_amd64.deb",
     },
   },
   {
     id: "linux-appimage",
-    name: "DownNux.Manager_0.0.8_amd64.AppImage",
+    name: "DownNux.Manager_0.1.0_amd64.AppImage",
     label: "Universal Linux AppImage",
     os: "linux",
     format: "appimage",
-    size: "180 MB",
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_amd64.AppImage",
+    size: "183 MB",
+    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_amd64.AppImage",
     instructions: {
-      en: "chmod +x DownNux.Manager_0.0.8_amd64.AppImage && ./DownNux.Manager_0.0.8_amd64.AppImage",
-      id: "chmod +x DownNux.Manager_0.0.8_amd64.AppImage && ./DownNux.Manager_0.0.8_amd64.AppImage",
+      en: "chmod +x DownNux.Manager_0.1.0_amd64.AppImage && ./DownNux.Manager_0.1.0_amd64.AppImage",
+      id: "chmod +x DownNux.Manager_0.1.0_amd64.AppImage && ./DownNux.Manager_0.1.0_amd64.AppImage",
     },
   },
   {
     id: "linux-tar",
-    name: "downnux-manager_0.0.8_linux_x64.tar.gz",
+    name: "downnux-manager_0.1.0_linux_x64.tar.gz",
     label: "Linux Portable (.tar.gz)",
     os: "linux",
     format: "tar.gz",
-    size: "563 KB",
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/downnux-manager_0.0.8_linux_x64.tar.gz",
+    size: "4.2 MB",
+    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/downnux-manager_0.1.0_linux_x64.tar.gz",
     instructions: {
-      en: "tar -xzf downnux-manager_0.0.8_linux_x64.tar.gz && cd downnux-manager_0.0.8_linux_x64 && bash start-downnux.sh",
-      id: "tar -xzf downnux-manager_0.0.8_linux_x64.tar.gz && cd downnux-manager_0.0.8_linux_x64 && bash start-downnux.sh",
+      en: "tar -xzf downnux-manager_0.1.0_linux_x64.tar.gz && cd downnux-manager_0.1.0_linux_x64 && bash start-downnux.sh",
+      id: "tar -xzf downnux-manager_0.1.0_linux_x64.tar.gz && cd downnux-manager_0.1.0_linux_x64 && bash start-downnux.sh",
     },
   },
 
   // Windows Packages
   {
     id: "windows-exe",
-    name: "DownNux.Manager_0.0.8_x64-setup.exe",
+    name: "DownNux.Manager_0.1.0_x64-setup.exe",
     label: "Windows NSIS Installer (.exe)",
     os: "windows",
     format: "exe",
-    size: "99.7 MB",
+    size: "102 MB",
     recommended: true,
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_x64-setup.exe",
+    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_x64-setup.exe",
     instructions: {
-      en: "Double-click DownNux.Manager_0.0.8_x64-setup.exe to install. Includes embedded engine and VC++ runtime DLLs with zero setup.",
-      id: "Klik dua kali file DownNux.Manager_0.0.8_x64-setup.exe. Engine dan DLL runtime Visual C++ sudah terbundel otomatis tanpa setup.",
-    },
-  },
-  {
-    id: "windows-zip",
-    name: "downnux-manager_0.0.8_windows_x64.zip",
-    label: "Windows Portable Archive (.zip)",
-    os: "windows",
-    format: "zip",
-    size: "433 KB",
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/downnux-manager_0.0.8_windows_x64.zip",
-    instructions: {
-      en: "Extract the zip archive and launch start-downnux.bat",
-      id: "Ekstrak arsip zip lalu jalankan start-downnux.bat",
+      en: "Double-click DownNux.Manager_0.1.0_x64-setup.exe to install. Includes embedded engine and VC++ runtime DLLs with zero setup.",
+      id: "Klik dua kali file DownNux.Manager_0.1.0_x64-setup.exe. Engine dan DLL runtime Visual C++ sudah terbundel otomatis tanpa setup.",
     },
   },
 
   // macOS Packages
   {
     id: "macos-dmg",
-    name: "DownNux.Manager_0.0.8_aarch64.dmg",
+    name: "DownNux.Manager_0.1.0_aarch64.dmg",
     label: "macOS Disk Image (.dmg)",
     os: "macos",
     format: "dmg",
-    size: "79.9 MB",
+    size: "83.3 MB",
     recommended: true,
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/DownNux.Manager_0.0.8_aarch64.dmg",
+    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/DownNux.Manager_0.1.0_aarch64.dmg",
     instructions: {
       en: "Open .dmg and drag DownNux Manager into your Applications folder. Ready to use out of the box.",
       id: "Buka file .dmg dan seret DownNux Manager ke folder Applications. Langsung siap dipakai tanpa setup.",
-    },
-  },
-  {
-    id: "macos-zip",
-    name: "downnux-manager_0.0.8_macos_universal.zip",
-    label: "macOS Portable Bundle (.zip)",
-    os: "macos",
-    format: "zip",
-    size: "434 KB",
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/downnux-manager_0.0.8_macos_universal.zip",
-    instructions: {
-      en: "Extract the zip archive and run start-downnux.command",
-      id: "Ekstrak file zip lalu jalankan start-downnux.command",
     },
   },
 
   // Browser Extension
   {
     id: "extension-zip",
-    name: "downnux-extension_0.0.8.zip",
+    name: "downnux-extension_0.1.0.zip",
     label: "Browser Extension (Chrome, Brave, Edge, Firefox)",
     os: "extension",
     format: "zip",
     size: "139 KB",
     recommended: true,
-    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.0.8/downnux-extension_0.0.8.zip",
+    downloadUrl: "https://github.com/Nuril09/DownNux-Manager/releases/download/v0.1.0/downnux-extension_0.1.0.zip",
     instructions: {
       en: "Unpack zip, open chrome://extensions, enable Developer Mode, and click Load unpacked.",
       id: "Ekstrak zip, buka chrome://extensions, aktifkan Mode Pengembang, dan klik Muat yang belum dibongkar.",

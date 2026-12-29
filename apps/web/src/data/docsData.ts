@@ -50,7 +50,7 @@ export const COMPARISON_DATA = [
     },
     browser: { en: "Browser tab / bar", id: "Tab atau bar browser" },
     traditional: { en: "Main application window", id: "Jendela utama aplikasi" },
-    downnux: { en: "Detached floating inspector with chunk grid", id: "Jendela melayang terpisah dengan peta 32-segmen" },
+    downnux: { en: "Detached floating inspector with a live piece map", id: "Jendela melayang terpisah dengan peta potongan file" },
   },
   {
     feature: {
@@ -59,7 +59,7 @@ export const COMPARISON_DATA = [
     },
     browser: { en: "Stops when browser closes", id: "Berhenti saat browser ditutup" },
     traditional: { en: "System tray only", id: "Ikon tray sistem saja" },
-    downnux: { en: "Independent system daemon (systemd --user)", id: "Daemon sistem independen (systemd --user)" },
+    downnux: { en: "Independent background service (Rust)", id: "Layanan latar belakang mandiri (Rust)" },
   },
   {
     feature: {
@@ -79,7 +79,7 @@ export const CLI_COMMANDS = [
       en: "Query daemon status, active PID, protocol version, and underlying hybrid engine versions.",
       id: "Mengecek status daemon, PID aktif, versi protokol, dan versi engine hybrid.",
     },
-    output: "{\n  version: '0.0.8',\n  protocol: 1,\n  pid: 23394,\n  engine: { name: 'hybrid(aria2+yt-dlp)', version: '1.37.0 + yt-dlp' }\n}",
+    output: "{\n  version: '0.1.0',\n  protocol: 1,\n  pid: 23394,\n  engine: { name: 'hybrid(aria2+yt-dlp)', version: '1.37.0 + yt-dlp' }\n}",
   },
   {
     command: "downnux add <URL> -c 16 -d ~/Downloads",
@@ -122,8 +122,8 @@ export const FAQ_LIST = [
       id: "Mengapa unduhan tetap berjalan saat jendela utama ditutup?",
     },
     a: {
-      en: "DownNux Manager decouples the interface from the execution engine. Downloads run inside a background system service (such as systemd on Linux). The graphical interface is a client that can be opened or closed at any time without disturbing active network transfers.",
-      id: "DownNux Manager memisahkan antarmuka dari mesin eksekusi. Unduhan berjalan di dalam layanan latar belakang sistem (seperti systemd di Linux). Antarmuka grafis berfungsi sebagai klien yang bebas dibuka atau ditutup tanpa mengganggu proses transfer jaringan yang sedang aktif.",
+      en: "DownNux Manager decouples the interface from the execution engine. Downloads run inside a separate background service. The graphical interface is a client that can be opened or closed at any time without disturbing active network transfers.",
+      id: "DownNux Manager memisahkan antarmuka dari mesin eksekusi. Unduhan berjalan di layanan latar belakang yang terpisah. Antarmuka grafis berfungsi sebagai klien yang bebas dibuka atau ditutup tanpa mengganggu proses transfer jaringan yang sedang aktif.",
     },
   },
   {

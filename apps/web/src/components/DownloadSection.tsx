@@ -32,7 +32,7 @@ export function DownloadSection({ theme, lang }: DownloadSectionProps) {
         >
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-[6px] text-xs font-semibold bg-[#6554c0]/15 text-[#6554c0] dark:text-[#a79be8] mb-3">
             <Download className="w-3.5 h-3.5" />
-            <span>Official Binaries · v{CURRENT_VERSION}</span>
+            <span>Official Binaries · v{CURRENT_VERSION} Beta</span>
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-[#111827] dark:text-white sm:text-4xl">
             {lang === "en" ? "Download DownNux for Your OS" : "Unduh DownNux Sesuai Sistem Operasi"}
@@ -49,8 +49,8 @@ export function DownloadSection({ theme, lang }: DownloadSectionProps) {
           {[
             { id: "all", label: lang === "en" ? "All Packages" : "Semua Paket" },
             { id: "linux", label: "Linux (.deb / AppImage)" },
-            { id: "windows", label: "Windows (.exe / .zip)" },
-            { id: "macos", label: "macOS (.dmg / .zip)" },
+            { id: "windows", label: "Windows (.exe)" },
+            { id: "macos", label: "macOS (.dmg)" },
             { id: "extension", label: "Browser Extension" },
           ].map((tab) => (
             <motion.button

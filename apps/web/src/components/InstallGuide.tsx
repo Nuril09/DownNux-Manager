@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Terminal, Copy, Check, Chrome, AppWindow, Apple } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CURRENT_VERSION } from "../data/releasesData";
+import { CURRENT_VERSION, RELEASE_ASSETS } from "../data/releasesData";
 
 interface InstallGuideProps {
   theme: "dark" | "light";
@@ -129,12 +129,12 @@ export function InstallGuide({ theme, lang }: InstallGuideProps) {
                   </p>
                   
                   <div className="mt-3 relative rounded-[8px] bg-black/90 p-4 font-mono text-xs text-white overflow-x-auto">
-                    <div className="text-emerald-400">chmod +x DownNux-Manager_{CURRENT_VERSION}_x86_64.AppImage</div>
-                    <div className="text-emerald-400">./DownNux-Manager_{CURRENT_VERSION}_x86_64.AppImage</div>
+                    <div className="text-emerald-400">chmod +x DownNux.Manager_{CURRENT_VERSION}_amd64.AppImage</div>
+                    <div className="text-emerald-400">./DownNux.Manager_{CURRENT_VERSION}_amd64.AppImage</div>
                     
                     <button
                       type="button"
-                      onClick={() => handleCopy(`chmod +x DownNux-Manager_${CURRENT_VERSION}_x86_64.AppImage\n./DownNux-Manager_${CURRENT_VERSION}_x86_64.AppImage`, "appimage-cmd")}
+                      onClick={() => handleCopy(`chmod +x DownNux.Manager_${CURRENT_VERSION}_amd64.AppImage\n./DownNux.Manager_${CURRENT_VERSION}_amd64.AppImage`, "appimage-cmd")}
                       className="absolute top-3 right-3 p-1.5 rounded bg-white/10 hover:bg-white/20 text-white text-xs cursor-pointer"
                       aria-label="Copy snippet"
                     >
@@ -169,8 +169,8 @@ export function InstallGuide({ theme, lang }: InstallGuideProps) {
                   </li>
                   <li>
                     {lang === "en"
-                      ? "DownNux background service starts automatically with Windows and sits quietly in the system tray."
-                      : "Layanan latar belakang DownNux akan otomatis aktif bersama Windows dan siaga di system tray."}
+                      ? "Open DownNux from the Start menu. Downloads keep running in the background after you close the window."
+                      : "Buka DownNux dari menu Start. Unduhan tetap berjalan di latar belakang setelah jendela ditutup."}
                   </li>
                 </ol>
               </motion.div>
@@ -186,12 +186,12 @@ export function InstallGuide({ theme, lang }: InstallGuideProps) {
                 className="space-y-4"
               >
                 <h3 className="text-lg font-bold text-[#111827] dark:text-white">
-                  macOS (Apple Silicon & Intel)
+                  macOS (Apple Silicon)
                 </h3>
                 <ol className="list-decimal list-inside space-y-2 text-xs sm:text-sm text-[#4b5563] dark:text-[#a0a8c2] leading-relaxed">
                   <li>
                     {lang === "en" ? "Download " : "Unduh "}
-                    <code className="text-[#6554c0] dark:text-[#a79be8] font-bold">DownNux.Manager_{CURRENT_VERSION}_aarch64.dmg</code>
+                    <code className="text-[#6554c0] dark:text-[#a79be8] font-bold">{RELEASE_ASSETS.find((a) => a.id === "macos-dmg")?.name}</code>
                   </li>
                   <li>
                     {lang === "en"
@@ -200,8 +200,8 @@ export function InstallGuide({ theme, lang }: InstallGuideProps) {
                   </li>
                   <li>
                     {lang === "en"
-                      ? "Launch from Launchpad or Spotlight. Daemon registers as a LaunchAgent."
-                      : "Buka via Launchpad atau Spotlight. Daemon akan terdaftar sebagai LaunchAgent otomatis."}
+                      ? "Launch from Launchpad or Spotlight. The background service starts with the app."
+                      : "Buka via Launchpad atau Spotlight. Layanan latar belakang ikut menyala bersama aplikasi."}
                   </li>
                 </ol>
               </motion.div>
