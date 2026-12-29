@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { promisify } from "node:util";
 import { CHROME_EXTENSION_ID, LIMITS } from "../packages/shared/src/index.ts";
@@ -96,6 +97,25 @@ describe("API lokal", () => {
     await cli("rm", id);
     assert.doesNotMatch(await cli("ls"), /cli\.zip/);
     await assert.rejects(cli("pause", "tidak-ada"), /Tidak ditemukan/);
+  });
+
+  it("sysinfo melaporkan ruang disk dan kapan browser terakhir terhubung", async () => {
+    const solo = await new Daemon().start();
+    try {
+      const info = async () => (await (await fetch(`http://127.0.0.1:${solo.port}/api/sysinfo`)).json()) as any;
+      await solo.call("settings.update", { downloadDir: path.join(solo.dl, "belum", "ada") });
+      const first = await info();
+      const disk = fs.statfsSync(solo.dl);
+      assert.ok(Math.abs(first.freeBytes - disk.bavail * disk.bsize) < 2 ** 30, `${first.freeBytes}`);
+      assert.equal(first.browserSeenAt, null, "CLI dan GUI bukan browser");
+      const body = Buffer.from(JSON.stringify({ id: 1, method: "ping" }));
+      const head = Buffer.alloc(4);
+      head.writeUInt32LE(body.length);
+      spawnSync(daemonBin, ["native-host", EXT + "/"], { env: solo.env(), input: Buffer.concat([head, body]), windowsHide: true, timeout: 15_000 });
+      assert.ok(Math.abs(Date.now() - (await info()).browserSeenAt) < 20_000);
+    } finally {
+      await solo.stop();
+    }
   });
 
   it("native host meneruskan pesan ekstensi dan menolak method lain", () => {

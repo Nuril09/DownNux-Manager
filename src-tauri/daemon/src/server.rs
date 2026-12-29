@@ -1,5 +1,5 @@
 //! API lokal: HTTP + WebSocket di 127.0.0.1, dipakai GUI, ekstensi, CLI, dan native host.
-use crate::access::{classify_origin, deny_reason, is_loopback_host, Access};
+use crate::access::{browser_seen_at, classify_origin, deny_reason, is_loopback_host, mark_browser_seen, Access};
 use crate::app::App;
 use crate::model::RpcError;
 use axum::body::Bytes;
@@ -42,6 +42,9 @@ async fn guard(mut req: Request, next: Next) -> Response {
     let mut res = if access == Access::Denied || !is_loopback_host(text(header::HOST)) {
         failure(StatusCode::FORBIDDEN, "FORBIDDEN", "Origin tidak diizinkan")
     } else {
+        if access == Access::Extension {
+            mark_browser_seen();
+        }
         req.extensions_mut().insert(access);
         let mut res =
             if req.method() == Method::OPTIONS { StatusCode::NO_CONTENT.into_response() } else { next.run(req).await };
@@ -71,6 +74,7 @@ async fn sysinfo(State(app): State<Arc<App>>) -> Json<Value> {
     let (os, release) = os_info();
     Json(json!({
         "os": os, "platform": platform(), "release": release, "engineReady": error.is_none(), "engineError": error,
+        "freeBytes": app.free_bytes().await, "browserSeenAt": browser_seen_at(),
     }))
 }
 

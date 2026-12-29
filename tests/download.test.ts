@@ -31,6 +31,17 @@ describe("unduhan file", { concurrency: true }, () => {
     assert.ok(!fs.existsSync(d.file("multi.bin.aria2")));
   });
 
+  it("peta potongan dan riwayat kecepatan berasal dari aria2", async () => {
+    const t = await d.add(url(8 * MB, "peta.bin", "&rate=400000"), { connections: 4 });
+    const live: any = await d.until(t.id, (x: any) => x.completedBytes > 3 * MB && /[1-9a-f]/.test(x.bitfield));
+    const have = [...(live.bitfield as string)].map((c) => parseInt(c, 16).toString(2).padStart(4, "0")).join("").slice(0, live.numPieces);
+    assert.equal(live.numPieces, Math.ceil((8 * MB) / live.pieceLength));
+    const pieces = have.split("1").length - 1;
+    assert.ok(pieces > 0 && pieces * live.pieceLength <= live.completedBytes, `${have} ${live.completedBytes}`);
+    assert.ok(live.speedHistory.some((v: number) => v > 0));
+    await d.finish(t.id);
+  });
+
   it("jeda menghentikan progres, lanjut meneruskan sampai selesai", async () => {
     const t = await d.add(url(6 * MB, "pause.bin", "&rate=300000"), { connections: 4 });
     await d.until(t.id, (x) => x.completedBytes > MB / 2);

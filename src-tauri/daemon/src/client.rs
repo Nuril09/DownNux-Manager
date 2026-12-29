@@ -1,5 +1,6 @@
 //! Klien daemon: perintah CLI dan native messaging host untuk browser.
 use crate::access::{deny_reason, Access};
+use crate::model::CHROME_EXTENSION_ID;
 use crate::app::{port_from_env, DEFAULT_PORT};
 use crate::paths::AppPaths;
 use crate::proc;
@@ -16,6 +17,8 @@ Tanpa perintah: jalankan daemon.";
 
 pub struct Client {
     http: reqwest::Client,
+    /// Dikirim native host supaya daemon tahu panggilan ini dari browser.
+    origin: Option<String>,
 }
 
 pub enum CallError {
@@ -34,7 +37,7 @@ impl CallError {
 
 impl Client {
     pub fn new() -> Self {
-        Self { http: reqwest::Client::builder().no_proxy().build().expect("klien HTTP") }
+        Self { http: reqwest::Client::builder().no_proxy().build().expect("klien HTTP"), origin: None }
     }
 
     fn port() -> u16 {
@@ -45,7 +48,11 @@ impl Client {
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, CallError> {
         let url = format!("http://127.0.0.1:{}/api/rpc", Self::port());
         let unreachable = |e: reqwest::Error| CallError::Unreachable(e.to_string());
-        let res = self.http.post(url).json(&json!({"method": method, "params": params})).send().await.map_err(unreachable)?;
+        let mut req = self.http.post(url).json(&json!({"method": method, "params": params}));
+        if let Some(origin) = &self.origin {
+            req = req.header("Origin", origin);
+        }
+        let res = req.send().await.map_err(unreachable)?;
         let mut body: Value = res.json().await.map_err(unreachable)?;
         if body["error"].is_object() { Err(CallError::Rpc(body["error"].take())) } else { Ok(body["result"].take()) }
     }
@@ -167,7 +174,7 @@ pub async fn cli(command: &str, mut args: Vec<String>) -> Result<(), String> {
 /// Native messaging: tiap pesan diawali panjang 4 byte (little-endian), lalu JSON.
 /// Pesan dari ekstensi memakai batasan yang sama dengan koneksi langsungnya.
 pub async fn native_host() -> Result<(), String> {
-    let c = Client::new();
+    let c = Client { origin: Some(format!("chrome-extension://{CHROME_EXTENSION_ID}")), ..Client::new() };
     loop {
         let msg = tokio::task::spawn_blocking(read_message).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
         let Some(raw) = msg else { return Ok(()) };

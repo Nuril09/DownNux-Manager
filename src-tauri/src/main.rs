@@ -152,7 +152,7 @@ async fn open_inspector_window(app: tauri::AppHandle, task_id: String) -> Result
             .inner_size(720.0, 620.0)
             .min_inner_size(540.0, 460.0)
             .resizable(true)
-            .decorations(true)
+            .decorations(cfg!(target_os = "macos"))
             .transparent(false)
             .center()
             .focused(true)
@@ -170,14 +170,33 @@ async fn close_current_window(window: tauri::WebviewWindow) -> Result<(), String
     window.close().map_err(|e| e.to_string())
 }
 
+/// Tombol dan bilah judul digambar sendiri oleh GUI.
+#[tauri::command]
+async fn window_control(window: tauri::WebviewWindow, action: String) -> Result<(), String> {
+    match action.as_str() {
+        "minimize" => window.minimize(),
+        "maximize" if window.is_maximized().unwrap_or(false) => window.unmaximize(),
+        "maximize" => window.maximize(),
+        "drag" => window.start_dragging(),
+        "close" => window.close(),
+        _ => return Err(format!("Unknown window action: {action}")),
+    }
+    .map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             open_inspector_window,
-            close_current_window
+            close_current_window,
+            window_control
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            if let Some(main) = app.get_webview_window("main") {
+                main.set_decorations(true)?;
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 start_daemon_if_needed(&handle);

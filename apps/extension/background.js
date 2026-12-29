@@ -65,6 +65,10 @@ async function callDaemon(method, params = {}) {
   return callDaemonHttp(method, params);
 }
 
+// Tanda hidup supaya aplikasi bisa menampilkan status browser yang sebenarnya. Dikirim lewat HTTP saja:
+// native host akan menyalakan daemon yang sengaja dimatikan pengguna.
+callDaemonHttp("ping").catch(() => {});
+
 async function cookieHeaderFor(url) {
   try {
     const cookies = await chrome.cookies.getAll({ url });

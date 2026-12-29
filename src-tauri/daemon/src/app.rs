@@ -139,6 +139,13 @@ impl App {
         self.engine_error.lock().unwrap().clone()
     }
 
+    /// Ruang kosong di disk folder unduhan.
+    pub async fn free_bytes(&self) -> Option<u64> {
+        let dir = self.settings.download_dir();
+        // Drive jaringan bisa lambat menjawab.
+        tokio::task::spawn_blocking(move || crate::fsutil::free_bytes(&dir)).await.ok().flatten()
+    }
+
     pub async fn dispatch(&self, method: &str, params: Value) -> RpcResult {
         if matches!(method, "task.add" | "task.resume" | "task.resumeAll" | "task.repair") {
             if let Some(e) = self.engine_error() {

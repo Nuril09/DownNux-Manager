@@ -4,6 +4,18 @@
 //! asing selalu bisa dikenali. Klien tanpa Origin (CLI, skrip) adalah program lokal milik pengguna.
 use crate::model::CHROME_EXTENSION_ID;
 use serde_json::Value;
+use std::sync::atomic::{AtomicI64, Ordering};
+
+/// Waktu (ms) ekstensi browser terakhir menghubungi daemon ini. 0 = belum pernah sejak daemon hidup.
+static BROWSER_SEEN: AtomicI64 = AtomicI64::new(0);
+
+pub fn mark_browser_seen() {
+    BROWSER_SEEN.store(crate::manager::now(), Ordering::Relaxed);
+}
+
+pub fn browser_seen_at() -> Option<i64> {
+    Some(BROWSER_SEEN.load(Ordering::Relaxed)).filter(|t| *t > 0)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {

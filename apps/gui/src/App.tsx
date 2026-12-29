@@ -42,6 +42,8 @@ import { SettingsView, type SettingsData } from "./components/SettingsView";
 import { SchedulerView, type ScheduleConfigData } from "./components/SchedulerView";
 import { DownloadDetailModal } from "./components/DownloadDetailModal";
 import { MediaProgress } from "./components/MediaProgress";
+import { PieceMap } from "./components/PieceMap";
+import { hasOwnTitleBar, needsResizeHandles, windowAction } from "./windowControls";
 import { UpdateModal, type UpdateInfo } from "./components/UpdateModal";
 
 export interface Task {
@@ -155,11 +157,51 @@ function detectInitialOsName(): string {
   return "Linux · Desktop";
 }
 
+function fmtAdded(at: number, lang: Lang): string {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (at >= midnight) return `${lang === "en" ? "Today" : "Hari ini"}, ${time}`;
+  if (at >= new Date(midnight).setDate(new Date(midnight).getDate() - 1)) return `${lang === "en" ? "Yesterday" : "Kemarin"}, ${time}`;
+  return date.toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Ekstensi hanya menghubungi aplikasi saat aktif, jadi yang ditampilkan adalah kontak terakhirnya. */
+function BrowserStatus({ seenAt, lang }: { seenAt: number | null; lang: Lang }) {
+  const en = lang === "en";
+  const minutes = seenAt === null ? Infinity : Math.max(0, Math.floor((Date.now() - seenAt) / 60_000));
+  const recent = minutes < 10;
+  const ago =
+    minutes < 1 ? (en ? "just now" : "baru saja")
+      : minutes < 60 ? (en ? `${minutes} min ago` : `${minutes} menit lalu`)
+        : en ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 60)} jam lalu`;
+  return (
+    <div className={`p-3 rounded-card border mt-2 ${recent ? "bg-[#eef4f1] dark:bg-[#162720]/80 border-[#d6e7dc]/70 dark:border-[#224738]" : "g-card border-line"}`}>
+      <p className={`font-medium text-[11px] flex items-center gap-1.5 ${recent ? "text-[#218163] dark:text-[#4ade80]" : "text-[#202631] dark:text-white"}`}>
+        <span className={`w-2 h-2 rounded-full inline-block ${recent ? "bg-[#218163] dark:bg-[#4ade80]" : "bg-[#9ea4b5]"}`} />
+        {recent
+          ? en ? "Browser connected" : "Browser terhubung"
+          : seenAt !== null
+            ? en ? "Browser idle" : "Browser tidak aktif"
+            : en ? "Browser not detected" : "Browser belum terdeteksi"}
+      </p>
+      <p className="font-normal text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-1">
+        {seenAt !== null
+          ? `${en ? "Last contact" : "Kontak terakhir"}: ${ago}`
+          : en ? "Install or open the extension" : "Pasang atau buka ekstensinya"}
+      </p>
+    </div>
+  );
+}
+
 export function App() {
   // User Requirement: English is DEFAULT language
   const [lang, setLang] = useState<Lang>("en");
   const t = translations[lang];
 
+  /** Dari daemon; null = belum diketahui. */
+  const [freeBytes, setFreeBytes] = useState<number | null>(null);
+  const [browserSeenAt, setBrowserSeenAt] = useState<number | null>(null);
   const [osName, setOsName] = useState<string>(detectInitialOsName);
   const [daemonStatus, setDaemonStatus] = useState<"connecting" | "connected" | "error">("connecting");
   const [daemonError, setDaemonError] = useState<string | null>(null);
@@ -407,15 +449,23 @@ export function App() {
       })
       .catch(() => { });
 
-    fetch("http://127.0.0.1:44990/api/sysinfo")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.os) setOsName(`${data.os} · Desktop`);
-      })
-      .catch(() => { });
-
     void handleCheckUpdates(false);
   };
+
+  useEffect(() => {
+    const load = () =>
+      fetch("http://127.0.0.1:44990/api/sysinfo")
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.os) setOsName(`${data.os} · Desktop`);
+          setFreeBytes(data?.freeBytes ?? null);
+          setBrowserSeenAt(data?.browserSeenAt ?? null);
+        })
+        .catch(() => { });
+    void load();
+    const timer = setInterval(load, 10_000);
+    return () => clearInterval(timer);
+  }, [daemonStatus]);
 
   // Load Settings and Scheduler configs on mount (and retry via task poll once daemon boots)
   useEffect(() => {
@@ -630,16 +680,6 @@ export function App() {
 
   // OS info is synced inside loadBootstrapConfig and health polling
 
-  // Native Window Control Handlers (CSD / Frameless window bridge for WebKitGTK wrapper)
-  const hasCustomWindowBridge = Boolean((window as any).webkit?.messageHandlers?.windowControl);
-  const postWindowMessage = (action: string) => {
-    try {
-      (window as any).webkit?.messageHandlers?.windowControl?.postMessage(action);
-    } catch (err) {
-      console.warn("windowControl message failed:", err);
-    }
-  };
-
   const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const standaloneInspectId =
     urlParams.get("inspect") ||
@@ -654,7 +694,7 @@ export function App() {
   const closeCurrentWindow = () => {
     const tauriInvoke = getTauriInvoke();
     if ((window as any).webkit?.messageHandlers?.windowControl) {
-      postWindowMessage("close");
+      windowAction("close");
     } else if (tauriInvoke) {
       void tauriInvoke("close_current_window").catch(() => window.close());
     } else {
@@ -674,7 +714,7 @@ export function App() {
 
     const tauriInvoke = getTauriInvoke();
     if ((window as any).webkit?.messageHandlers?.windowControl) {
-      postWindowMessage(`openDownloadWindow:${taskId}`);
+      windowAction(`openDownloadWindow:${taskId}`);
     } else if (tauriInvoke) {
       void tauriInvoke("open_inspector_window", { taskId }).catch((err) => {
         console.warn("Tauri open_inspector_window failed, falling back to inline modal:", err);
@@ -787,12 +827,12 @@ export function App() {
   const handleOpenFile = (task: Task) => {
     executeAction("task.openFile", { id: task.id });
     const targetFile = task.dir ? `${task.dir}/${task.filename}` : task.filename;
-    postWindowMessage(`openFile:${targetFile}`);
+    windowAction(`openFile:${targetFile}`);
   };
 
   const handleOpenFolder = (task: Task) => {
     executeAction("task.openFolder", { id: task.id });
-    postWindowMessage(`openFolder:${task.dir || ""}`);
+    windowAction(`openFolder:${task.dir || ""}`);
   };
 
   const handleRepair = async (task: Task) => {
@@ -902,14 +942,10 @@ export function App() {
 
   const selectedTask = tasks.find((t) => t.id === selectedId) || tasks[0];
 
+  /** Null jika belum ada catatan, mis. unduhan lama setelah aplikasi dimulai ulang. */
   const speedSvgPaths = useMemo(() => {
-    if (!selectedTask?.speedHistory || selectedTask.speedHistory.length < 2) {
-      return {
-        line: "M0.75 49.8L9.75 39.3L18.75 43L27.75 31.8L36.75 37L45.75 33.3L54.75 28.8L63.75 36.3L72.75 23.5L81.75 26.5L90.75 16.8L99.75 25L108.75 20.5L117.75 22.8L126.75 15.3L135.75 19L144.75 13.8L153.75 17.5L162.75 9.3L171.75 14.5L180.75 8.5L189.75 10.8L198.75 4L207.75 10L216.75 5.5L225.75 7L234.75 3.3L243.75 6.3L252.75 1L261.75 4",
-        area: "M0.75 49.8L9.75 39.3L18.75 43L27.75 31.8L36.75 37L45.75 33.3L54.75 28.8L63.75 36.3L72.75 23.5L81.75 26.5L90.75 16.8L99.75 25L108.75 20.5L117.75 22.8L126.75 15.3L135.75 19L144.75 13.8L153.75 17.5L162.75 9.3L171.75 14.5L180.75 8.5L189.75 10.8L198.75 4L207.75 10L216.75 5.5L225.75 7L234.75 3.3L243.75 6.3L252.75 1L261.75 4 L261.75 50 L0.75 50 Z",
-      };
-    }
-    const history = selectedTask.speedHistory;
+    const history = selectedTask?.speedHistory;
+    if (!history || history.length < 2) return null;
     const max = Math.max(...history, 1024 * 1024);
     const width = 262;
     const height = 50;
@@ -921,7 +957,8 @@ export function App() {
     });
     const line = "M" + points.join(" L");
     const area = `${line} L${width},${height} L0,${height} Z`;
-    return { line, area };
+    const average = history.reduce((a, b) => a + b, 0) / history.length;
+    return { line, area, average, seconds: history.length };
   }, [selectedTask?.speedHistory]);
   const totalSpeed = tasks
     .filter((t) => t.status === "downloading")
@@ -957,11 +994,11 @@ export function App() {
   };
 
   const handleMinimize = () => {
-    postWindowMessage("minimize");
+    windowAction("minimize");
   };
 
   const handleMaximize = () => {
-    postWindowMessage("maximize");
+    windowAction("maximize");
   };
 
   const handleClose = () => {
@@ -969,25 +1006,25 @@ export function App() {
     if (hasActive) {
       setIsExitDialogOpen(true);
     } else {
-      postWindowMessage("close");
+      windowAction("close");
     }
   };
 
   const handleHeaderMouseDown = (e: React.MouseEvent) => {
     if (e.button === 0 && !(e.target as HTMLElement).closest("button, input, a, select, textarea")) {
-      postWindowMessage("drag");
+      windowAction("drag");
     }
   };
 
   const handleHeaderDoubleClick = (e: React.MouseEvent) => {
     if (!(e.target as HTMLElement).closest("button, input, a, select, textarea")) {
-      postWindowMessage("maximize");
+      windowAction("maximize");
     }
   };
 
   const handleResize = (e: React.MouseEvent, edge: string) => {
     e.preventDefault();
-    postWindowMessage(`resize:${edge}`);
+    windowAction(`resize:${edge}`);
   };
 
   if (isStandalone && standaloneInspectId) {
@@ -1025,7 +1062,7 @@ export function App() {
   return (
     <div className="ios-glass-canvas h-screen w-screen flex flex-col box-border overflow-hidden select-none relative">
       {/* Native window resize edge handles (only for custom chromeless wrapper) */}
-      {hasCustomWindowBridge && (
+      {needsResizeHandles && (
         <>
           <div onMouseDown={(e) => handleResize(e, "right")} className="fixed top-0 right-0 w-2 h-full cursor-e-resize z-50 select-none" />
           <div onMouseDown={(e) => handleResize(e, "bottom")} className="fixed bottom-0 left-0 w-full h-2 cursor-s-resize z-50 select-none" />
@@ -1046,10 +1083,7 @@ export function App() {
           className="h-[48px] flex items-center justify-between px-5 relative z-30 flex-shrink-0 cursor-default select-none"
         >
           <div className="flex items-center space-x-3">
-            {/* Custom Icon user dengan container rounded 6px ungu #6554c0 */}
-            <div className="w-6 h-6 rounded-control bg-[#6554c0] flex items-center justify-center p-0.5 shadow-sm shadow-[#6554c0]/30 overflow-hidden pointer-events-none">
-              <img src="/app-icon.png" alt="DownNux" className="w-full h-full object-contain" />
-            </div>
+            <img src="/app-icon.png" alt="DownNux" className="w-8 h-8 pointer-events-none" />
             <span className="font-bold text-[12px] text-[#202631] dark:text-white tracking-tight pointer-events-none">DownNux Manager</span>
             <button
               type="button"
@@ -1080,7 +1114,7 @@ export function App() {
               <span className="font-semibold">{lang.toUpperCase()}</span>
             </button>
 
-            {hasCustomWindowBridge && (
+            {hasOwnTitleBar && (
               <>
                 <div className="h-4 w-[1px] g-track" />
 
@@ -1262,16 +1296,7 @@ export function App() {
               </div>
             </div>
 
-            {/* Koneksi browser (Exact Figma node 2:90: bg: #eef4f1, text: #218163) */}
-            <div className="bg-[#eef4f1] dark:bg-[#162720]/80 p-3 rounded-card border border-[#d6e7dc]/70 dark:border-[#224738] mt-2">
-              <p className="font-medium text-[11px] text-[#218163] dark:text-[#4ade80] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#218163] dark:bg-[#4ade80] inline-block animate-pulse" />
-                {lang === "en" ? "Browser Connected" : "Browser terhubung"}
-              </p>
-              <p className="font-normal text-[10px] text-[#6e7685] dark:text-[#88998e] mt-1">
-                {lang === "en" ? "Chrome / Brave · Ready to capture" : "Chrome · Siap menangkap URL"}
-              </p>
-            </div>
+            <BrowserStatus seenAt={browserSeenAt} lang={lang} />
           </aside>
 
           {/* AREA KERJA (Workspace) */}
@@ -1606,7 +1631,7 @@ export function App() {
                                           ? "bg-[#c34a4a] dark:bg-[#f87171]"
                                           : "bg-gradient-to-r from-[#6554c0] via-[#8675ea] to-[#6554c0] animate-pulse"
                                       }`}
-                                    style={{ width: `${task.status === "completed" ? 100 : Math.min(100, Math.max(2, pct))}%` }}
+                                    style={{ width: `${task.status === "completed" ? 100 : Math.min(100, pct)}%` }}
                                   />
                                 </div>
                               </td>
@@ -1625,7 +1650,7 @@ export function App() {
                               </td>
 
                               <td className="py-2.5 px-3 text-[#6e7685] dark:text-[#888e9e] text-[10px] whitespace-nowrap hidden min-[1120px]:table-cell">
-                                {lang === "en" ? "Today" : "Hari ini"}, {new Date(task.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                {fmtAdded(task.createdAt, lang)}
                               </td>
 
                               <td className={`py-2.5 px-3 text-right relative ${openActionMenuId === task.id ? "z-50" : ""}`}>
@@ -1783,8 +1808,7 @@ export function App() {
                           {selectedTask.filename || selectedTask.url}
                         </h3>
                         <p className="font-normal text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-0.5">
-                          {fmtBytes(selectedTask.completedBytes)} {lang === "en" ? "of" : "dari"} {fmtBytes(selectedTask.totalBytes)} ·{" "}
-                          {selectedTask.connections || 8} {lang === "en" ? "active connections · Resume supported" : "koneksi aktif · Resume didukung"}
+                          {fmtBytes(selectedTask.completedBytes)} {lang === "en" ? "of" : "dari"} {fmtBytes(selectedTask.totalBytes)} · {getStatusText(selectedTask.status)}
                         </p>
                       </div>
                       <div className="flex items-center space-x-2">
@@ -1799,7 +1823,7 @@ export function App() {
                         <button
                           onClick={() => {
                             executeAction("task.openFolder", { id: selectedTask.id });
-                            postWindowMessage(`openFolder:${selectedTask.dir || ""}`);
+                            windowAction(`openFolder:${selectedTask.dir || ""}`);
                           }}
                           className="h-[36px] px-3.5 rounded-control ios-glass-button text-[#202631] dark:text-white text-[12px] font-medium flex items-center space-x-2"
                         >
@@ -1827,13 +1851,13 @@ export function App() {
                               <span className="text-[11px] text-[#6e7685] dark:text-[#9ea4b5]">MB/s</span>
                             </div>
                             <p className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-1">
-                              {lang === "en" ? "Average" : "Rata-rata"} {(selectedTask.speed > 0 ? (selectedTask.speed / (1024 * 1024) * 0.95).toFixed(1) : "0,0").replace(".", ",")} MB/s
+                              {lang === "en" ? "Average" : "Rata-rata"} {speedSvgPaths ? `${fmtBytes(speedSvgPaths.average)}/s` : "—"}
                             </p>
                           </div>
 
                           {/* Dynamic Speed Graph SVG */}
                           <div className="w-[160px] h-[45px] relative">
-                            <svg
+                            {speedSvgPaths ? <svg
                               preserveAspectRatio="none"
                               className="w-full h-full"
                               viewBox="0 0 262 50"
@@ -1855,17 +1879,22 @@ export function App() {
                                 d={speedSvgPaths.area}
                                 fill="url(#speedGrad)"
                               />
-                            </svg>
+                            </svg> : (
+                              <p className="h-full flex items-center justify-end text-right text-[10px] text-[#6e7685] dark:text-[#9ea4b5]">
+                                {lang === "en" ? "No speed recorded" : "Tidak ada catatan kecepatan"}
+                              </p>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex justify-between text-[9px] text-[#6e7685] dark:text-[#9ea4b5] mt-1 pt-1">
-                          <span>{lang === "en" ? "60s ago" : "60 d lalu"}</span>
-                          <span>{lang === "en" ? "Now" : "Sekarang"}</span>
-                        </div>
+                        {speedSvgPaths && (
+                          <p className="text-right text-[9px] text-[#6e7685] dark:text-[#9ea4b5] mt-1 pt-1">
+                            {lang === "en" ? `Last ${speedSvgPaths.seconds} s of downloading` : `${speedSvgPaths.seconds} detik terakhir mengunduh`}
+                          </p>
+                        )}
                       </div>
 
-                      {/* Progres per koneksi (Figma 8 segmen paralel) atau Torrent Swarm */}
+                      {/* Potongan file, unduhan media, atau swarm torrent */}
                       <div className="col-span-7">
                         <div className="flex items-center justify-between mb-2">
                           <p className="text-[9px] font-semibold text-[#6e7685] dark:text-[#9ea4b5] uppercase tracking-wide">
@@ -1873,7 +1902,7 @@ export function App() {
                               ? (lang === "en" ? "BITTORRENT SWARM" : "SWARM BITTORRENT")
                               : selectedTask.isMedia
                                 ? (lang === "en" ? "MEDIA DOWNLOAD" : "UNDUHAN MEDIA")
-                                : (lang === "en" ? "PROGRESS PER CONNECTION" : "PROGRES PER KONEKSI")}
+                                : (lang === "en" ? "FILE PIECES" : "POTONGAN FILE")}
                           </p>
                           {selectedTask.isTorrent && (
                             <span className="text-[10px] text-[#218163] dark:text-[#38d49a] font-medium flex items-center gap-1">
@@ -1907,28 +1936,7 @@ export function App() {
                         ) : selectedTask.isMedia ? (
                           <MediaProgress task={selectedTask} lang={lang} />
                         ) : (
-                          <div className="grid grid-cols-4 gap-x-4 gap-y-2">
-                            {Array.from({ length: selectedTask.connections || 8 }).map((_, idx) => (
-                              <div key={idx} className="flex items-center space-x-2">
-                                <span className="text-[9px] text-[#6e7685] dark:text-[#9ea4b5] font-mono">
-                                  {String(idx + 1).padStart(2, "0")}
-                                </span>
-                                <div className="flex-1 h-[5px] g-track rounded-[2px] overflow-hidden">
-                                  <div
-                                    className="h-full bg-[#6554c0] dark:bg-[#8b7ce0] rounded-[2px] transition-all duration-300"
-                                    style={{
-                                      width: `${selectedTask.status === "downloading"
-                                        ? Math.min(100, Math.max(15, ((idx + 1) * 14.5) % 100))
-                                        : selectedTask.status === "completed"
-                                          ? 100
-                                          : 0
-                                        }%`,
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                          <PieceMap task={selectedTask} lang={lang} maxCells={64} />
                         )}
                         <p className="text-[9px] text-[#6e7685] dark:text-[#9ea4b5] mt-2">
                           {lang === "en" ? "Location:" : "Lokasi:"} {selectedTask.dir || "~/Downloads"}
@@ -1977,7 +1985,7 @@ export function App() {
                       </span>
                     )}
                   </span>
-                  <span>{lang === "en" ? "Available storage: 128 GB" : "Ruang tersedia: 128 GB"}</span>
+                  <span>{freeBytes !== null && `${lang === "en" ? "Free space" : "Ruang kosong"}: ${fmtBytes(freeBytes)}`}</span>
                 </div>
               </footer>
             </main>
@@ -2315,7 +2323,7 @@ export function App() {
               <button
                 onClick={() => {
                   setIsExitDialogOpen(false);
-                  postWindowMessage("close");
+                  windowAction("close");
                 }}
                 className="w-full py-2 px-3 rounded-control ios-button-primary text-white text-[12px] font-medium"
               >
@@ -2325,7 +2333,7 @@ export function App() {
                 onClick={async () => {
                   await executeAction("task.pauseAll");
                   setIsExitDialogOpen(false);
-                  postWindowMessage("close");
+                  windowAction("close");
                 }}
                 className="w-full py-2 px-3 rounded-control g-field border border-line hover-glass text-[#202631] dark:text-white text-[12px] font-medium"
               >

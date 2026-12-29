@@ -8,7 +8,6 @@ import {
   Layers,
   Magnet,
   Radio,
-  CheckCircle2,
   ArrowUp,
   Download,
   Minus,
@@ -16,6 +15,8 @@ import {
 import type { Task } from "../App";
 import { type Lang } from "../i18n";
 import { MediaProgress } from "./MediaProgress";
+import { PieceMap } from "./PieceMap";
+import { hasOwnTitleBar, windowAction } from "../windowControls";
 
 interface DownloadDetailModalProps {
   task: Task;
@@ -45,7 +46,6 @@ function fmtTime(sec: number, lang: Lang): string {
 
 export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalone }: DownloadDetailModalProps) {
   const [activeTab, setActiveTab] = useState<"speed" | "segments" | "torrent">("segments");
-  const hasCustomWindowBridge = Boolean((window as any).webkit?.messageHandlers?.windowControl);
 
   const pct = useMemo(() => {
     if (!task.totalBytes || task.totalBytes <= 0) {
@@ -60,15 +60,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
     return rem > 0 ? rem / task.speed : 0;
   }, [task.status, task.speed, task.totalBytes, task.completedBytes]);
 
-  const history = useMemo(() => {
-    const raw = task.speedHistory && task.speedHistory.length > 0 ? task.speedHistory : [task.speed];
-    // Pad to at least 20 points for smooth graph display
-    if (raw.length < 20) {
-      const padded = Array(20 - raw.length).fill(raw[0] || 0).concat(raw);
-      return padded;
-    }
-    return raw;
-  }, [task.speedHistory, task.speed]);
+  const history = useMemo(() => task.speedHistory ?? [], [task.speedHistory]);
 
   const maxSpeed = useMemo(() => {
     const mx = Math.max(...history, 1024);
@@ -108,11 +100,6 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
     return { pathD: p, areaD: a };
   }, [history, maxSpeed]);
 
-  // 32 Micro-Segments Parallel Allocation Grid
-  const totalSegments = 32;
-  const activeSegmentCount = Math.min(totalSegments, Math.max(1, task.activeConnections || task.connections || 8));
-  const completedSegments = Math.floor((pct / 100) * totalSegments);
-
   return (
     <div
       className={
@@ -132,12 +119,12 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
         <div
           onMouseDown={(e) => {
             if (isStandalone && e.button === 0 && !(e.target as HTMLElement).closest("button, a")) {
-              (window as any).webkit?.messageHandlers?.windowControl?.postMessage("drag");
+              windowAction("drag");
             }
           }}
           onDoubleClick={() => {
             if (isStandalone) {
-              (window as any).webkit?.messageHandlers?.windowControl?.postMessage("maximize");
+              windowAction("maximize");
             }
           }}
           className={`px-5 py-4 border-b border-line flex items-center justify-between flex-shrink-0 ${
@@ -222,13 +209,9 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
               <span>{lang === "en" ? "Folder" : "Folder"}</span>
             </button>
 
-            {isStandalone && hasCustomWindowBridge && (
+            {isStandalone && hasOwnTitleBar && (
               <button
-                onClick={() => {
-                  try {
-                    (window as any).webkit?.messageHandlers?.windowControl?.postMessage("minimize");
-                  } catch {}
-                }}
+                onClick={() => windowAction("minimize")}
                 className="w-7 h-7 rounded-control hover-glass flex items-center justify-center text-[#6e7685] hover:text-[#202631] dark:hover:text-white"
                 title={lang === "en" ? "Minimize" : "Kecilkan"}
               >
@@ -337,7 +320,7 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
             <span>
               {task.isMedia
                 ? (lang === "en" ? "Media Download" : "Unduhan Media")
-                : (lang === "en" ? "Dynamic Segment & Pieces Map" : "Peta Alokasi Segmen Dinamis")}
+                : (lang === "en" ? "File Pieces" : "Potongan File")}
             </span>
           </button>
 
@@ -373,128 +356,16 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
           {/* TAB 1: DYNAMIC SEGMENT & PIECE MAP */}
           {activeTab === "segments" && task.isMedia && <MediaProgress task={task} lang={lang} />}
           {activeTab === "segments" && !task.isMedia && (
-            <div className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between text-[11px] mb-2 font-medium">
-                  <span className="text-[#202631] dark:text-white font-semibold flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-[#6554c0] dark:text-[#a79be8]" />
-                    {lang === "en" ? "Parallel Chunk Allocation Grid" : "Grid Alokasi Segmen Paralel"}
-                  </span>
-                  <span className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5]">
-                    {completedSegments} / {totalSegments} {lang === "en" ? "segments written" : "segmen tertulis"}
-                  </span>
-                </div>
-
-                {/* 32 Micro-Segment Blocks Visualizer */}
-                <div className="p-3.5 g-field border border-line rounded-card">
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(16, minmax(0, 1fr))", gap: "5px" }}>
-                    {Array.from({ length: totalSegments }).map((_, idx) => {
-                      const isComplete = idx < completedSegments || task.status === "completed";
-                      const isActive =
-                        task.status === "downloading" &&
-                        !isComplete &&
-                        idx >= completedSegments &&
-                        idx < completedSegments + Math.ceil(activeSegmentCount / 2);
-
-                      return (
-                        <div
-                          key={idx}
-                          className={`h-[18px] rounded-[3px] border transition-all duration-300 relative overflow-hidden ${
-                            isComplete
-                              ? "bg-gradient-to-t from-[#6554c0] to-[#8b7ce0] border-[#5a4ab0] shadow-xs"
-                              : isActive
-                              ? "bg-gradient-to-r from-[#218163] to-[#38d49a] border-[#1b6b52] animate-pulse"
-                              : "g-track border-line"
-                          }`}
-                          title={`Segment #${idx + 1}: ${isComplete ? "Completed" : isActive ? "Writing (Active)" : "Pending"}`}
-                        >
-                          {isActive && (
-                            <div className="absolute inset-0 bg-white/20 animate-stripes" />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center justify-between mt-3 text-[10px] text-[#6e7685] dark:text-[#9ea4b5] border-t border-line pt-2">
-                    <div className="flex items-center space-x-3">
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-[2px] bg-[#6554c0] inline-block" />
-                        {lang === "en" ? "Completed" : "Selesai"}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-[2px] bg-[#38d49a] inline-block" />
-                        {lang === "en" ? "Active Stream" : "Stream Aktif"}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="w-2.5 h-2.5 rounded-[2px] g-track border border-current inline-block" />
-                        {lang === "en" ? "Pending" : "Menunggu"}
-                      </span>
-                    </div>
-                    <span>{task.pieceLength ? `${fmtBytes(task.pieceLength)} / piece` : "Dynamic Split"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Active Threads Table */}
-              <div>
-                <h4 className="text-[11px] font-semibold text-[#202631] dark:text-white uppercase tracking-wider mb-2">
-                  {lang === "en" ? "Active Connection Threads" : "Thread Koneksi Aktif"}
-                </h4>
-                <div className="border border-line rounded-card overflow-hidden text-[11px]">
-                  <table className="w-full text-left">
-                    <thead className="g-head text-[#6e7685] dark:text-[#9ea4b5] border-b border-line">
-                      <tr>
-                        <th className="py-2 px-3 font-semibold">{lang === "en" ? "Thread" : "Thread"}</th>
-                        <th className="py-2 px-3 font-semibold">{lang === "en" ? "Status" : "Status"}</th>
-                        <th className="py-2 px-3 font-semibold">{lang === "en" ? "Allocated Chunk" : "Alokasi Chunk"}</th>
-                        <th className="py-2 px-3 font-semibold text-right">{lang === "en" ? "Estimated Speed" : "Estimasi Speed"}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {Array.from({ length: task.connections || 8 }).map((_, idx) => {
-                        const isThreadActive = task.status === "downloading" && idx < (task.activeConnections || 1);
-                        const isDone = task.status === "completed";
-                        const threadSpeed = isThreadActive ? (task.speed / (task.activeConnections || 1)) : 0;
-
-                        return (
-                          <tr key={idx} className="hover-glass">
-                            <td className="py-2 px-3 font-mono font-bold text-[#6554c0] dark:text-[#a79be8]">
-                              #{String(idx + 1).padStart(2, "0")}
-                            </td>
-                            <td className="py-2 px-3">
-                              {isDone ? (
-                                <span className="text-[#218163] dark:text-[#38d49a] font-medium flex items-center gap-1">
-                                  <CheckCircle2 className="w-3 h-3" /> {lang === "en" ? "Completed" : "Selesai"}
-                                </span>
-                              ) : isThreadActive ? (
-                                <span className="text-[#218163] dark:text-[#38d49a] font-medium flex items-center gap-1">
-                                  <span className="w-2 h-2 rounded-full bg-[#38d49a] animate-ping" />
-                                  {lang === "en" ? "Receiving Data" : "Menerima Data"}
-                                </span>
-                              ) : (
-                                <span className="text-[#6e7685] dark:text-[#9ea4b5]">
-                                  {lang === "en" ? "Idle / Standby" : "Siaga"}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2 px-3 font-mono text-[10px] text-[#6e7685] dark:text-[#9ea4b5]">
-                              {task.totalBytes > 0
-                                ? `${fmtBytes((task.totalBytes / (task.connections || 8)) * idx)} - ${fmtBytes(
-                                    (task.totalBytes / (task.connections || 8)) * (idx + 1)
-                                  )}`
-                                : "Dynamic Range"}
-                            </td>
-                            <td className="py-2 px-3 font-mono text-right font-medium text-[#202631] dark:text-white">
-                              {threadSpeed > 0 ? `${(threadSpeed / 1024).toFixed(1).replace(".", ",")} KB/s` : "—"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+            <div className="space-y-3">
+              <PieceMap task={task} lang={lang} maxCells={256} />
+              <p className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5]">
+                {task.status === "completed"
+                  ? ""
+                  : lang === "en"
+                    ? "Each block is a part of the file, filled as its data is saved."
+                    : "Setiap kotak adalah bagian file, terisi saat datanya tersimpan."}
+                {task.pieceLength ? ` ${fmtBytes(task.pieceLength)} ${lang === "en" ? "per piece." : "per potongan."}` : ""}
+              </p>
             </div>
           )}
 
@@ -508,8 +379,8 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                   </h3>
                   <p className="text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-0.5">
                     {lang === "en"
-                      ? "Visualizing live throughput over the last 40 seconds"
-                      : "Visualisasi fluktuasi kecepatan transfer selama 40 detik terakhir"}
+                      ? `Last ${history.length} seconds of downloading`
+                      : `${history.length} detik terakhir mengunduh`}
                   </p>
                 </div>
                 <div className="text-right">
@@ -554,9 +425,9 @@ export function DownloadDetailModal({ task, lang, onClose, onAction, isStandalon
                 </div>
 
                 <div className="flex justify-between items-center text-[10px] text-[#6e7685] dark:text-[#9ea4b5] mt-2 pt-2 border-t border-line">
-                  <span>{lang === "en" ? "40s ago" : "40 d lalu"}</span>
+                  <span>{lang === "en" ? `${history.length} s earlier` : `${history.length} d sebelumnya`}</span>
                   <span>{lang === "en" ? "Current Speed:" : "Kecepatan Kini:"} {fmtBytes(task.speed)}/s</span>
-                  <span>{lang === "en" ? "Now" : "Sekarang"}</span>
+                  <span>{task.status === "downloading" ? (lang === "en" ? "Now" : "Sekarang") : (lang === "en" ? "Last" : "Terakhir")}</span>
                 </div>
               </div>
             </div>

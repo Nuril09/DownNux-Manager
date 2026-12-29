@@ -47,6 +47,43 @@ pub fn shorten_stem(name: &str) -> String {
     stem.trim_end().to_owned() + &ext.chars().take(10).collect::<String>()
 }
 
+/// Ruang yang bisa dipakai di disk tempat `dir` berada. Folder yang belum dibuat diwakili induknya.
+pub fn free_bytes(dir: &Path) -> Option<u64> {
+    let dir = dir.ancestors().find(|d| d.is_dir())?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let path: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+        let mut free = 0;
+        // SAFETY: path diakhiri NUL dan `free` hidup selama panggilan; dua keluaran lain boleh null.
+        let ok = unsafe {
+            windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+                path.as_ptr(),
+                &mut free,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        (ok != 0).then_some(free)
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        // SAFETY: path diakhiri NUL dan struct diisi statvfs sebelum dibaca.
+        let s = unsafe {
+            let mut s: libc::statvfs = std::mem::zeroed();
+            if libc::statvfs(path.as_ptr(), &mut s) != 0 {
+                return None;
+            }
+            s
+        };
+        // Lebar tipenya berbeda antara Linux dan macOS.
+        #[allow(clippy::unnecessary_cast)]
+        Some(s.f_bavail as u64 * s.f_frsize as u64)
+    }
+}
+
 /// Tambahkan " (2)", " (3)", ... sampai nama belum dipakai file atau unduhan lain.
 pub fn unique_name(dir: &Path, name: &str, is_taken: impl Fn(&str) -> bool) -> String {
     let (stem, ext) = split_ext(name);
